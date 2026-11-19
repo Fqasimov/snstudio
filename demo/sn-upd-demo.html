@@ -44,7 +44,7 @@ p { margin: 0; }
 .hero p { max-width: 62ch; color: var(--ink-2); margin-top: 8px; }
 .compare { display: flex; gap: 10px; }
 .compare div { border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; background: var(--surface); min-width: 120px; }
-.compare b { display: block; font-size: 22px; font-weight: 600; letter-spacing: -0.02em; }
+.compare b { display: block; white-space: nowrap; font-size: 22px; font-weight: 600; letter-spacing: -0.02em; }
 .compare .now b { color: var(--accent); }
 .compare small { color: var(--muted); font-size: 12px; }
 
@@ -226,7 +226,7 @@ const STORES = [
     address: '125009, г. Москва, муниципальный округ Арбат, Большой Кисловский, д.5-7, стр.1, 2', contract: 'ДОГОВОР ПРОДАЖИ ТОВАРОВ В МАГАЗИНЕ «THE BONCH» № 1 от 03.09.2026' },
 ];
 const SAMPLES = {
-  freedom: '151400234-M 1\n860100235-42 1\n1501004 S 1\n150100231-S x2\n870100220-M 1\n860100235-46 1',
+  freedom: '151400234-M 1\n860100235-42 1\n1501004 S 1\n150100231-S x2\n870100220-M 1\n860100235-58 1',
   ta: '1030100165-L 1\n1030300180-S 1\n181400189-42 2\n190300148-42 1\n871400245-42 1',
 };
 const $ = s => document.querySelector(s);
