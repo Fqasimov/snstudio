@@ -1,0 +1,403 @@
+<title>SN Studio УПД</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: app-like two-pane workspace (input | live УПД table), document previews below as tabs */
+:root {
+  --paper: #f6f5f1; --surface: #ffffff; --sunk: #efede7; --line: #e4e1d8; --line-strong: #d3cfc3;
+  --ink: #1b1a17; --ink-2: #45433d; --muted: #77736a;
+  --accent: #7a2e2e; --accent-soft: #f4e9e6; --on-accent: #ffffff;
+  --ok: #2f6b4f; --ok-soft: #e7f1ea; --warn: #8a5d0b; --warn-soft: #f7eed9; --err: #a33a2e; --err-soft: #f8e6e2;
+  --doc: #ffffff; --doc-ink: #111;
+  --sans: 'Onest', ui-sans-serif, system-ui, sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, Menlo, monospace;
+  --ease: cubic-bezier(.23,1,.32,1);
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --paper: #161513; --surface: #1f1e1b; --sunk: #2a2824; --line: #33312c; --line-strong: #45423b;
+  --ink: #f1efe9; --ink-2: #cfccc3; --muted: #9a968b;
+  --accent: #c76b62; --accent-soft: #3a2421; --on-accent: #1a0f0e;
+  --ok: #7cc39f; --ok-soft: #1e3329; --warn: #e0b45c; --warn-soft: #3a2f17; --err: #ef8b7d; --err-soft: #3d201b;
+  --doc: #f7f6f2; --doc-ink: #111; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --paper: #161513; --surface: #1f1e1b; --sunk: #2a2824; --line: #33312c; --line-strong: #45423b;
+  --ink: #f1efe9; --ink-2: #cfccc3; --muted: #9a968b;
+  --accent: #c76b62; --accent-soft: #3a2421; --on-accent: #1a0f0e;
+  --ok: #7cc39f; --ok-soft: #1e3329; --warn: #e0b45c; --warn-soft: #3a2f17; --err: #ef8b7d; --err-soft: #3d201b;
+  --doc: #f7f6f2; --doc-ink: #111; color-scheme: dark }
+
+* { box-sizing: border-box; }
+body { background: var(--paper); color: var(--ink); font-family: var(--sans); font-size: 14px; line-height: 1.5;
+  font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
+.wrap { max-width: 1180px; margin: 0 auto; padding-block: 32px 64px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1, h2 { text-wrap: balance; margin: 0; letter-spacing: -0.015em; }
+h1 { font-size: clamp(24px, 4vw, 34px); font-weight: 600; line-height: 1.15; }
+h2 { font-size: 16px; font-weight: 600; }
+p { margin: 0; }
+.mono { font-family: var(--mono); font-size: 12.5px; letter-spacing: -0.01em; }
+.muted { color: var(--muted); }
+.eyebrow { font-size: 11.5px; font-weight: 500; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+
+.hero { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px 32px; margin-bottom: 24px; }
+.hero p { max-width: 62ch; color: var(--ink-2); margin-top: 8px; }
+.compare { display: flex; gap: 10px; }
+.compare div { border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; background: var(--surface); min-width: 120px; }
+.compare b { display: block; font-size: 22px; font-weight: 600; letter-spacing: -0.02em; }
+.compare .now b { color: var(--accent); }
+.compare small { color: var(--muted); font-size: 12px; }
+
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
+.meta { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; padding: 16px; margin-bottom: 14px; }
+.label { display: block; font-size: 12.5px; font-weight: 500; color: var(--ink-2); margin-bottom: 6px; }
+.field { width: 100%; height: 40px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--surface);
+  color: var(--ink); font: inherit; transition: border-color 160ms var(--ease), box-shadow 160ms var(--ease); }
+.field:focus { outline: none; border-color: var(--ink-2); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ink) 8%, transparent); }
+textarea.field { height: auto; min-height: 280px; padding: 10px 12px; resize: vertical; font-family: var(--mono); font-size: 13px; line-height: 1.7; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.work { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 14px; }
+.pane { padding: 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.hint { font-size: 12.5px; color: var(--muted); }
+.samples { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; padding: 0 14px; border-radius: 8px;
+  border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink-2); font: inherit; font-size: 13.5px; font-weight: 500;
+  cursor: pointer; white-space: nowrap; transition: transform 160ms var(--ease), background-color 160ms var(--ease), border-color 160ms var(--ease); }
+.btn:active { transform: scale(.97); }
+.btn:disabled { opacity: .45; pointer-events: none; }
+.btn.small { height: 28px; padding: 0 10px; font-size: 12.5px; }
+.btn.accent { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn.lg { height: 44px; padding: 0 20px; font-size: 15px; border-radius: 12px; }
+@media (hover: hover) { .btn:hover { background: var(--sunk); } .btn.accent:hover { filter: brightness(1.08); background: var(--accent); } }
+
+.table-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+th { text-align: left; font-weight: 500; color: var(--muted); font-size: 12px; padding: 9px 14px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+td { padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+.r { text-align: right; white-space: nowrap; }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.chip { display: inline-flex; align-items: center; height: 22px; padding: 0 7px; border-radius: 6px; font-size: 12px; font-weight: 500; white-space: nowrap; border: 0; font-family: inherit; }
+.chip.ok { background: var(--ok-soft); color: var(--ok); } .chip.warn { background: var(--warn-soft); color: var(--warn); }
+.chip.err { background: var(--err-soft); color: var(--err); } .chip.mute { background: var(--sunk); color: var(--ink-2); }
+button.chip { cursor: pointer; font-family: var(--mono); font-size: 11.5px; }
+.price { width: 92px; height: 30px; text-align: right; padding: 0 8px; }
+.price.bad { border-color: var(--err); }
+.empty { padding: 56px 24px; text-align: center; color: var(--muted); }
+.foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px;
+  border-top: 1px solid var(--line); background: var(--paper); border-radius: 0 0 16px 16px; }
+.foot .note { font-size: 12.5px; color: var(--err); }
+
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+.rise { animation: rise 320ms var(--ease) both; }
+
+/* Documents */
+.docs { margin-top: 28px; }
+.docs-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.files { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+.file { text-align: left; padding: 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+  font: inherit; cursor: pointer; display: flex; flex-direction: column; gap: 14px; transition: border-color 160ms var(--ease), transform 160ms var(--ease); }
+.file:active { transform: scale(.98); }
+.file[aria-selected="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.file .ext { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+.file b { font-weight: 600; font-size: 14px; display: block; }
+.file small { color: var(--muted); font-size: 12px; }
+.sheet { background: var(--doc); color: var(--doc-ink); border-radius: 12px; border: 1px solid var(--line); padding: 20px; overflow-x: auto; }
+.sheet table { font-size: 11.5px; color: var(--doc-ink); min-width: 860px; }
+.sheet th, .sheet td { border: 1px solid #bdb9ae; padding: 5px 7px; color: var(--doc-ink); }
+.sheet th { background: #ecebe6; color: #333; text-align: center; white-space: normal; font-size: 10.5px; }
+.sheet .hdr { font-size: 12px; line-height: 1.6; margin-bottom: 14px; white-space: pre-line; }
+.sheet .hdr b { font-size: 14px; }
+.sheet .total td { font-weight: 600; }
+.sheet pre { margin: 0; font-family: var(--mono); font-size: 11.5px; line-height: 1.55; white-space: pre; color: #1b1a17; }
+.sheet .tag { color: #7a2e2e; } .sheet .val { color: #2f6b4f; }
+.sheet-note { font-size: 12.5px; color: var(--muted); margin-top: 10px; }
+
+.next { margin-top: 28px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.next .card { padding: 18px; }
+.next h2 { margin-bottom: 6px; }
+.next p, .next li { color: var(--ink-2); font-size: 13.5px; }
+.next ol { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
+.demo-badge { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 12px; font-weight: 500; }
+
+@media (max-width: 860px) {
+  .work, .next { grid-template-columns: minmax(0, 1fr); }
+  .files { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 520px) { .meta { grid-template-columns: minmax(0, 1fr); } .compare div { min-width: 0; flex: 1; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; } }
+</style>
+
+<div class="wrap">
+  <header class="hero">
+    <div>
+      <div class="eyebrow" style="margin-bottom:8px"><span class="demo-badge">Демо · данные из вашего каталога</span></div>
+      <h1>УПД для магазинов — за пять минут</h1>
+      <p>Вставьте артикулы с количеством — программа найдёт товары, цены и коды маркировки, проверит данные и соберёт УПД (Excel и XML для Диадока), форму магазина и список КИЗ.</p>
+    </div>
+    <div class="compare" aria-label="Время на один УПД">
+      <div><small>Сейчас вручную</small><b>~3 ч</b></div>
+      <div class="now"><small>С программой</small><b>5–10 мин</b></div>
+    </div>
+  </header>
+
+  <section class="card meta">
+    <div><label class="label" for="store">Магазин</label><select id="store" class="field"></select></div>
+    <div><label class="label" for="num">Номер УПД</label><input id="num" class="field mono" value="34"></div>
+    <div><label class="label" for="date">Дата</label><input id="date" type="date" class="field"></div>
+  </section>
+
+  <section class="work">
+    <div class="card pane">
+      <label class="label" for="lines" style="margin:0">Артикулы и количество</label>
+      <textarea id="lines" class="field" spellcheck="false"></textarea>
+      <p class="hint">Одна позиция на строку: <span class="mono">артикул-размер количество</span>. Понимает и «150100231 S 2», и «x2», и колонки из Excel.</p>
+      <div class="samples">
+        <button class="btn small" data-sample="freedom">Пример: FREEDOM</button>
+        <button class="btn small" data-sample="ta">Пример: ТА</button>
+        <button class="btn small" data-sample="clear">Очистить</button>
+      </div>
+    </div>
+
+    <div class="card" style="display:flex;flex-direction:column;min-width:0">
+      <div class="table-head"><h2>Проверка</h2><div id="status" class="chips" style="margin:0"></div></div>
+      <div id="body" style="flex:1"></div>
+      <div id="foot" class="foot" hidden>
+        <div><span class="muted">Итого:</span> <b id="total"></b> <span class="muted">·</span> <span id="pieces"></span></div>
+        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+          <span id="note" class="note" hidden>Исправьте строки «не найден» — нажмите на подсказку размера.</span>
+          <button id="make" class="btn accent lg">Создать документы →</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="docs" id="docs" hidden>
+    <div class="docs-head">
+      <div><div class="eyebrow">Шаг 2</div><h2 style="font-size:20px">Документы готовы</h2></div>
+      <span class="muted" style="font-size:13px">В программе каждый файл скачивается, всё вместе — одним ZIP. Здесь — предпросмотр.</span>
+    </div>
+    <div class="files" role="tablist" id="files"></div>
+    <div class="sheet" id="sheet" role="tabpanel"></div>
+    <p class="sheet-note" id="sheetNote"></p>
+  </section>
+
+  <section class="next">
+    <div class="card">
+      <h2>Что ещё умеет программа</h2>
+      <ol>
+        <li>Каталог 1379 товаров из Честного ЗНАКа: правка вручную или загрузкой Excel.</li>
+        <li>Коды маркировки: вставьте или загрузите — товар определяется по GTIN.</li>
+        <li>Коды резервируются под отгрузку и освобождаются при удалении.</li>
+      </ol>
+    </div>
+    <div class="card">
+      <h2>Загрузка в Диадок</h2>
+      <ol>
+        <li>Скачайте «УПД, XML».</li>
+        <li>Диадок → Документы → Загрузить.</li>
+        <li>Проверьте покупателя и коды, подпишите КЭП, отправьте.</li>
+      </ol>
+    </div>
+    <div class="card">
+      <h2>Что нужно от вас</h2>
+      <ol>
+        <li>Один реальный XML УПД, выгруженный из Диадока, — для сверки.</li>
+        <li>Реквизиты ТА и ИНН FREEDOM.</li>
+        <li>Подтвердить: 2 шт. одного товара = одна строка с кол-вом 2 и двумя КИЗ.</li>
+        <li>Цены для товаров, которых ещё не было в отгрузках.</li>
+      </ol>
+    </div>
+  </section>
+</div>
+
+<script>
+const RAW = [["0067000197-M","Платье-Пиджак бежевое короткое","Бежевый","M",8900.0,"4640260366971","6204499000","","Женщины\\Одежда\\Платья и сарафаны",[]],["0067000197-S","Платье-Пиджак бежевое короткое","Бежевый","S",8900.0,"4640260366964","6204499000","","Женщины\\Одежда\\Платья и сарафаны",[]],["0067000198-M","Платье-Пиджак черное короткое","Черный","M",8900.0,"4640260366957","6204499000","","Женщины\\Одежда\\Платья и сарафаны",[]],["0067000198-S","Платье-Пиджак черное короткое","Черный","S",8900.0,"4640260366940","6204499000","","Женщины\\Одежда\\Платья и сарафаны",[]],["0067000199-M","Платье-Пиджак коричневое короткое","Коричневый","M",8900.0,"4640260366933","6204499000","","Женщины\\Одежда\\Платья и сарафаны",[]],["0067000199-S","Платье-Пиджак коричневое короткое","Коричневый","S",8900.0,"4640260366926","6204499000","","Женщины\\Одежда\\Платья и сарафаны",[]],["1030100165-L","Пуховик женский","Черный","L",26900.0,"4650575251039","6202400001","","Женщины\\Одежда\\Верхняя одежда\\Пуховики",["0104650575251039215nmJ(q_kaBL4d"]],["1030100165-M","Пуховик женский","Черный","M",26900.0,"4650575251022","6202400001","","Женщины\\Одежда\\Верхняя одежда\\Пуховики",["0104650575251022215GNeUtkVLXroO"]],["1030100165-S","Пуховик женский","Черный","S",26900.0,"4650575251015","6202400001","","Женщины\\Одежда\\Верхняя одежда\\Пуховики",["0104650575251015215&HGjC%YB3w0k"]],["1030100168-L","Пуховик женский с молнией","Черный","L",29900.0,"4650575251145","6202400001","","Женщины\\Одежда\\Верхняя одежда\\Пуховики",["0104650575251145215uG(DLeDBpynw"]],["1030100168-M","Пуховик женский с молнией","Черный","M",29900.0,"4650575251138","6202400001","","Женщины\\Одежда\\Верхняя одежда\\Пуховики",["0104650575251138215=f0;.Q:Ipn;O","0104650575251138215=f0;.Q:IPn;O"]],["1030100168-S","Пуховик женский с молнией","Черный","S",29900.0,"4650575251121","6202400001","","Женщины\\Одежда\\Верхняя одежда\\Пуховики",["0104650575251121215ToeVeoWx>c!,"]],["1030100170-L","Пуховик женский c капюшоном","Черный","L",24900.0,"4650575251206","6202400001","","Женщины\\Одежда\\Верхняя одежда\\Пуховики",["0104650575251206215PO+gn+Yq'5qI"]],["1030100170-M","Пуховик женский c капюшоном","Черный","M",24900.0,"4650575251190","6202400001","","Женщины\\Одежда\\Верхняя одежда\\Пуховики",["01046505752511902151X0xVwCGu8wI"]],["1030100170-S","Пуховик женский c капюшоном","Черный","S",24900.0,"4650575251183","6202400001","","Женщины\\Одежда\\Верхняя одежда\\Пуховики",["0104650575251183215\"8RIlF.j;lEj"]],["1030100171-L","Пуховик женский c капюшоном","Коричневый","L",24900.0,"4650575251237","6202400001","","Женщины\\Одежда\\Верхняя одежда\\Пуховики",["0104650575251237215LCVN6bm8'dZM"]],["1030100171-M","Пуховик женский c капюшоном","Коричневый","M",24900.0,"4650575251220","6202400001","","Женщины\\Одежда\\Верхняя одежда\\Пуховики",["01046505752512202159Nk\"Vflce:KP"]],["1030100171-S","Пуховик женский c капюшоном","Коричневый","S",24900.0,"4650575251213","6202400001","","Женщины\\Одежда\\Верхняя одежда\\Пуховики",["0104650575251213215ZbzDKzLgCJsW"]],["1030100219-M","Кожаный бомбер","Черный","M",15290.0,"","","","",[]],["1030100219-S","Кожаный бомбер","Черный","S",15290.0,"4650575252814","6202400009","","",[]],["1030300166-L","Пуховик женский","Коричневый","L",26900.0,"4650575251060","6202400001","","Женщины\\Одежда\\Верхняя одежда\\Пуховики",["0104650575251060215txg>Thni3PYB"]],["1030300166-M","Пуховик женский","Коричневый","M",26900.0,"4650575251053","6202400001","","Женщины\\Одежда\\Верхняя одежда\\Пуховики",["0104650575251053215RO7CT(Te'F6m"]],["1030300166-S","Пуховик женский","Коричневый","S",26900.0,"4650575251046","6202400001","","Женщины\\Одежда\\Верхняя одежда\\Пуховики",["0104650575251046215%J?eXGyOfGEB"]],["1030300180-M","Пуховик женский","Коричневый","M",26900.0,"4650575251114","6202400001","","Женщины\\Одежда\\Верхняя одежда\\Пуховики",["0104650575251114215SFc<*>OcDxkB"]],["1030300180-S","Пуховик женский","Коричневый","S",26900.0,"4650575251107","6202400001","","Женщины\\Одежда\\Верхняя одежда\\Пуховики",["0104650575251107215DdC+bKg/-Zjv"]],["1031200215-M","Кожаный бомбер","Хаки","M",15290.0,"4650575252869","6202400009","","",[]],["1031200215-S","Кожаный бомбер","Хаки","S",15290.0,"4650575252852","6202400009","","",[]],["1031400167-L","Пуховик женский","Бордовый","L",26900.0,"4650575251091","6202400001","","Женщины\\Одежда\\Верхняя одежда\\Пуховики",["01046505752510912155Fa9esLiLSGA"]],["1031400167-M","Пуховик женский","Бордовый","M",26900.0,"4650575251084","6202400001","","Женщины\\Одежда\\Верхняя одежда\\Пуховики",[]],["1031400167-S","Пуховик женский","Бордовый","S",26900.0,"4650575251077","6202400001","","Женщины\\Одежда\\Верхняя одежда\\Пуховики",["0104650575251077215q*+ZgTmm0Zlt"]],["150100201-42","Жакет","Черный","42",11490.0,"4650575252142","6204339000","3.54 Женские пиджаки, жакеты, жилеты","Женщины\\Одежда\\Пиджаки и костюмы",[]],["150100201-44","Жакет","Черный","44",11490.0,"4650575252166","6204339000","3.54 Женские пиджаки, жакеты, жилеты","Женщины\\Одежда\\Пиджаки и костюмы",[]],["150100201-46","Жакет","Черный","46",11490.0,"4650575252180","6204339000","3.54 Женские пиджаки, жакеты, жилеты","Женщины\\Одежда\\Пиджаки и костюмы",[]],["150100222-L","Пиджак кожа приталенный","Черный","L",15790.0,"4650575253149","6204339000","3.54 Женские пиджаки, жакеты, жилеты","Женщины\\Одежда\\Пиджаки и костюмы",["0104650575253149215IsB?ubGQcG,1"]],["150100222-M","Пиджак кожа приталенный","Черный","M",15790.0,"4650575253132","6204339000","3.54 Женские пиджаки, жакеты, жилеты","Женщины\\Одежда\\Пиджаки и костюмы",["0104650575253132215qe0<*hdfbu2f"]],["150100222-S","Пиджак кожа приталенный","Черный","S",15790.0,"4650575253125","6204339000","3.54 Женские пиджаки, жакеты, жилеты","Женщины\\Одежда\\Пиджаки и костюмы",["0104650575253125215aGVVG9kefT-."]],["150100231-S","Жакет кожаный Ботега","Черный","S",11490.0,"4650575253156","6204339000","3.54 Женские пиджаки, жакеты, жилеты","Женщины\\Одежда\\Пиджаки и костюмы\\Жакеты",[]],["150100233-M","Жакет кожа","Черный","M",11900.0,"4650575253200","6204339000","3.54 Женские пиджаки, жакеты, жилеты","Женщины\\Одежда\\Пиджаки и костюмы",["0104650575253200215cpptUs%hHEBH"]],["150100233-S","Жакет кожа","Черный","S",11900.0,"4650575253194","6204339000","3.54 Женские пиджаки, жакеты, жилеты","Женщины\\Одежда\\Пиджаки и костюмы",["0104650575253194215ae!Op4hF8)_D"]],["150100249-M","Пиджак кожа с воротником крокодил","Черный","M",13900.0,"4650575253675","6204339000","3.54 Женские пиджаки, жакеты, жилеты","Женщины\\Одежда\\Пиджаки и костюмы",["0104650575253675215ubHpSqZNLaEq"]],["150100249-S","Пиджак кожа с воротником крокодил","Черный","S",13900.0,"4650575253668","6204339000","3.54 Женские пиджаки, жакеты, жилеты","Женщины\\Одежда\\Пиджаки и костюмы",["0104650575253668215b48Bctj1.qn\""]],["1501004-M","Жакет бархатный с кисточками","Черный","M",14990.0,"4650575254221","6204339000","3.54 Женские пиджаки, жакеты, жилеты","Женщины\\Одежда\\Пиджаки и костюмы\\Жакеты",["0104650575254221215dwMoW3GZverG"]],["1501004-S","Жакет бархатный с кисточками","Черный","S",14990.0,"4650575254214","6204339000","3.54 Женские пиджаки, жакеты, жилеты","Женщины\\Одежда\\Пиджаки и костюмы\\Жакеты",["0104650575254214215EyzeGL7hRpNW"]],["150300202-42","Жакет","Коричневый","42",11490.0,"4650575252203","6204339000","3.54 Женские пиджаки, жакеты, жилеты","Женщины\\Одежда\\Пиджаки и костюмы",[]],["150300202-44","Жакет","Коричневый","44",11490.0,"4650575252227","6204339000","3.54 Женские пиджаки, жакеты, жилеты","Женщины\\Одежда\\Пиджаки и костюмы",[]],["150300202-46","Жакет","Коричневый","46",11490.0,"4650575252241","6204339000","3.54 Женские пиджаки, жакеты, жилеты","Женщины\\Одежда\\Пиджаки и костюмы",[]],["150300232-M","Жакет кожаный Боттега","Коричневый","M",11490.0,"4650575253187","6204339000","3.54 Женские пиджаки, жакеты, жилеты","Женщины\\Одежда\\Пиджаки и костюмы\\Жакеты",[]],["150300232-S","Жакет кожаный Боттега","Коричневый","S",11490.0,"4650575253170","6204339000","3.54 Женские пиджаки, жакеты, жилеты","Женщины\\Одежда\\Пиджаки и костюмы\\Жакеты",[]],["151000200-42","Жакет","Серый","42",11490.0,"4650575252081","6204339000","3.54 Женские пиджаки, жакеты, жилеты","Женщины\\Одежда\\Пиджаки и костюмы",[]],["151000200-44","Жакет","Серый","44",11490.0,"4650575252104","6204339000","3.54 Женские пиджаки, жакеты, жилеты","Женщины\\Одежда\\Пиджаки и костюмы",[]],["151000200-46","Жакет","Серый","46",11490.0,"4650575252128","6204339000","3.54 Женские пиджаки, жакеты, жилеты","Женщины\\Одежда\\Пиджаки и костюмы",[]],["151400221-L","Пиджак кожа приталенный","Бордовый","L",15790.0,"4650575253118","6204339000","3.54 Женские пиджаки, жакеты, жилеты","Женщины\\Одежда\\Пиджаки и костюмы",["0104650575253118215mq7X_VRAc!9j"]],["151400221-M","Пиджак кожа приталенный","Бордовый","M",15790.0,"4650575253101","6204339000","3.54 Женские пиджаки, жакеты, жилеты","Женщины\\Одежда\\Пиджаки и костюмы",["0104650575253101215OFDq?DltBEC0"]],["151400221-S","Пиджак кожа приталенный","Бордовый","S",15790.0,"4650575253095","6204339000","3.54 Женские пиджаки, жакеты, жилеты","Женщины\\Одежда\\Пиджаки и костюмы",["0104650575253095215cOLgBEeBTZuM"]],["151400234-M","Жакет кожа","Бордовый","M",11900.0,"4650575253224","6204339000","3.54 Женские пиджаки, жакеты, жилеты","Женщины\\Одежда\\Пиджаки и костюмы",["0104650575253224215lH/WnTCWSUDt"]],["151400234-S","Жакет кожа","Бордовый","S",11900.0,"4650575253217","6204339000","3.54 Женские пиджаки, жакеты, жилеты","Женщины\\Одежда\\Пиджаки и костюмы",["0104650575253217215NJWgmnfWluLQ"]],["151400237-M","Жакет Капля кожа крокодил","Бордовый","M",12900.0,"4650575252944","6204339000","3.54 Женские пиджаки, жакеты, жилеты","Женщины\\Одежда\\Пиджаки и костюмы",[]],["151400237-S","Жакет Капля кожа крокодил","Бордовый","S",12900.0,"4650575252937","6204339000","3.54 Женские пиджаки, жакеты, жилеты","Женщины\\Одежда\\Пиджаки и костюмы",[]],["151400250-M","Пиджак кожа с воротником крокодил","Бордовый","M",13900.0,"4650575253699","6204339000","3.54 Женские пиджаки, жакеты, жилеты","Женщины\\Одежда\\Пиджаки и костюмы",["0104650575253699215k6TF0nFDpiPP"]],["151400250-S","Пиджак кожа с воротником крокодил","Бордовый","S",13900.0,"4650575253682","6204339000","3.54 Женские пиджаки, жакеты, жилеты","Женщины\\Одежда\\Пиджаки и костюмы",["0104650575253682215?.bBFtDPqRmk"]],["180100155-42","Платье с сердечками","Чёрный","42",12900.0,"4650575251329","6204499000","","Женщины\\Одежда\\Платья и сарафаны",[]],["180100155-44","Платье с сердечками","Чёрный","44",12900.0,"4650575251336","6204499000","","Женщины\\Одежда\\Платья и сарафаны",[]],["180100188-42","Платье твидовое","Чёрный","42",13590.0,"4650575252043","6204499000","","Женщины\\Одежда\\Платья и сарафаны",[]],["180100188-44","Платье твидовое","Чёрный","44",13590.0,"4650575252050","6204499000","","Женщины\\Одежда\\Платья и сарафаны",[]],["180300156-42","Платье с сердечками","Коричневый","42",12900.0,"4650575251343","6204499000","","Женщины\\Одежда\\Платья и сарафаны",[]],["180300156-44","Платье с сердечками","Коричневый","44",12900.0,"4650575251350","6204499000","","Женщины\\Одежда\\Платья и сарафаны",[]],["181400189-42","Платье твидовое","Бордовый","42",13590.0,"4650575252067","6204499000","","Женщины\\Одежда\\Платья и сарафаны",[]],["181400189-44","Платье твидовое","Бордовый","44",13590.0,"4650575252074","6204499000","","Женщины\\Одежда\\Платья и сарафаны",[]],["190100147-42","Платье с брошью","Чёрный","42",10290.0,"4650575251244","6204499000","","Женщины\\Одежда\\Платья и сарафаны",[]],["190100147-44","Платье с брошью","Чёрный","44",10290.0,"4650575251251","6204499000","","Женщины\\Одежда\\Платья и сарафаны",[]],["190100190-42","Платье-пиджак","Черный","42",12390.0,"4650575252739","6204499000","","Женщины\\Одежда\\Платья и сарафаны",[]],["190100190-44","Платье-пиджак","Черный","44",12390.0,"4650575252746","6204499000","","Женщины\\Одежда\\Платья и сарафаны",[]],["190300148-42","Платье с брошью","Коричневый","42",10290.0,"4650575251268","6204499000","","Женщины\\Одежда\\Платья и сарафаны",[]],["190300148-44","Платье с брошью","Коричневый","44",10290.0,"4650575251275","6204499000","","Женщины\\Одежда\\Платья и сарафаны",[]],["190300191-42","Платье-пиджак","Коричневый","42",12390.0,"4650575252753","6204499000","","Женщины\\Одежда\\Платья и сарафаны",[]],["190300191-44","Платье-пиджак","Коричневый","44",12390.0,"4650575252760","6204499000","","Женщины\\Одежда\\Платья и сарафаны",[]],["860100205-44","Брюки","Черный","44",7690.0,"4650575252173","6204631800","3.51 Женские брюки","Женщины\\Одежда\\Брюки",[]],["860100205-46","Брюки","Черный","46",7690.0,"4650575252197","6204631800","3.51 Женские брюки","Женщины\\Одежда\\Брюки",[]],["860100235-42","Брюки кожа крокодил","Черный","42",9390.0,"4650575253521","6204631800","3.51 Женские брюки","Женщины\\Одежда\\Брюки",["0104650575253521215:FRoLt>2RS.="]],["860100235-44","Брюки кожа крокодил","Черный","44",9390.0,"4650575253538","6204631800","3.51 Женские брюки","Женщины\\Одежда\\Брюки",["0104650575253538215hywJGBjpe:6N"]],["860100235-46","Брюки кожа крокодил","Черный","46",9390.0,"4650575253545","6204631800","3.51 Женские брюки","Женщины\\Одежда\\Брюки",["0104650575253545215C_D%LHCzAE+z"]],["860100243-42","Брюки кожаные","Черный","42",8590.0,"4650575253453","6204699000","3.51 Женские брюки","Женщины\\Одежда\\Брюки",[]],["860100243-44","Брюки кожаные","Черный","44",8590.0,"4650575253460","6204699000","3.51 Женские брюки","Женщины\\Одежда\\Брюки",[]],["860100243-46","Брюки кожаные","Черный","46",8590.0,"4650575253477","6204699000","3.51 Женские брюки","Женщины\\Одежда\\Брюки",[]],["860300206-42","Брюки","Коричневый","42",7690.0,"4650575252210","6204631800","3.51 Женские брюки","Женщины\\Одежда\\Брюки",[]],["860300206-44","Брюки","Коричневый","44",7690.0,"4650575252234","6204631800","3.51 Женские брюки","Женщины\\Одежда\\Брюки",[]],["860300206-46","Брюки","Коричневый","46",7690.0,"4650575252258","6204631800","3.51 Женские брюки","Женщины\\Одежда\\Брюки",[]],["860300241-42","Брюки кожаные","Коричневый","42",8590.0,"4650575253422","6204699000","3.51 Женские брюки","Женщины\\Одежда\\Брюки",[]],["860300241-44","Брюки кожаные","Коричневый","44",8590.0,"4650575253439","6204699000","3.51 Женские брюки","Женщины\\Одежда\\Брюки",[]],["860300241-46","Брюки кожаные","Коричневый","46",8590.0,"4650575253446","6204699000","3.51 Женские брюки","Женщины\\Одежда\\Брюки",[]],["861000204-42","Брюки","Серый","42",7690.0,"4650575252098","6204631800","3.51 Женские брюки","Женщины\\Одежда\\Брюки",[]],["861000204-44","Брюки","Серый","44",7690.0,"4650575252111","6204631800","3.51 Женские брюки","Женщины\\Одежда\\Брюки",[]],["861000204-46","Брюки","Серый","46",7690.0,"4650575252135","6204631800","3.51 Женские брюки","Женщины\\Одежда\\Брюки",[]],["861400236-42","Брюки кожа крокодил","Бордовый","42",9390.0,"4650575253552","6204631800","3.51 Женские брюки","Женщины\\Одежда\\Брюки",["0104650575253552215O:ibyRlfUgR("]],["861400236-44","Брюки кожа крокодил","Бордовый","44",9390.0,"4650575253569","6204631800","3.51 Женские брюки","Женщины\\Одежда\\Брюки",["0104650575253569215t%Kh1EcO;mnK"]],["861400236-46","Брюки кожа крокодил","Бордовый","46",9390.0,"4650575253576","6204631800","3.51 Женские брюки","Женщины\\Одежда\\Брюки",["0104650575253576215l\"LR(ypZG\"fW"]],["870100220-M","Юбка кожаная","Черный","M",8490.0,"4650575252883","6204599000","3.55 Женские юбки","Женщины\\Одежда\\Юбки",[]],["870100220-S","Юбка кожаная","Черный","S",8490.0,"4650575252876","6204599000","3.55 Женские юбки","Женщины\\Одежда\\Юбки",[]],["870100229-42","Юбка мини кожа крокодил","Черный","42",5590.0,"4650575252951","6204530000","3.55 Женские юбки","Женщины\\Одежда\\Юбки",["0104650575252951215-:w-5eVbN.>N"]],["870100229-44","Юбка мини кожа крокодил","Черный","44",5590.0,"4650575252968","6204530000","3.55 Женские юбки","Женщины\\Одежда\\Юбки",["0104650575252968215w0BRTAe(oOk7"]],["870100244-42","Юбка кожаная","Черный","42",5590.0,"4650575253033","6204530000","3.55 Женские юбки","Женщины\\Одежда\\Юбки",[]],["870100244-44","Юбка кожаная","Черный","44",5590.0,"4650575253040","6204530000","3.55 Женские юбки","Женщины\\Одежда\\Юбки",[]],["870300246-42","Юбка кожаная","Коричневый","42",5590.0,"4650575253071","6204530000","3.55 Женские юбки","Женщины\\Одежда\\Юбки",[]],["870300246-44","Юбка кожаная","Коричневый","44",5590.0,"4650575253088","6204530000","3.55 Женские юбки","Женщины\\Одежда\\Юбки",[]],["871200216-M","Юбка кожаная","Хаки","M",8490.0,"4650575252920","6204599000","3.55 Женские юбки","Женщины\\Одежда\\Юбки",[]],["871200216-S","Юбка кожаная","Хаки","S",8490.0,"4650575252913","6204599000","3.55 Женские юбки","Женщины\\Одежда\\Юбки",[]],["871400230-42","Юбка мини кожа крокодил","Бордовый","42",5590.0,"4650575252975","6204530000","3.55 Женские юбки","Женщины\\Одежда\\Юбки",["01046505752529752155i0ij.Oc'QLk"]],["871400230-44","Юбка мини кожа крокодил","Бордовый","44",5590.0,"4650575252982","6204530000","3.55 Женские юбки","Женщины\\Одежда\\Юбки",["0104650575252982215GHhlVp\"YCaiP"]],["871400245-42","Юбка кожаная","Бордовый","42",5590.0,"4650575253057","6204530000","3.55 Женские юбки","Женщины\\Одежда\\Юбки",[]],["871400245-44","Юбка кожаная","Бордовый","44",5590.0,"4650575253064","6204530000","3.55 Женские юбки","Женщины\\Одежда\\Юбки",[]]];
+const P = {};
+RAW.forEach(([sku, name, color, size, price, gtin, tnved, ftg, tag, codes]) => P[sku] = { sku, name, color, size, price, gtin, tnved, ftg, tag, codes });
+const SELLER = { name: 'ИП Юсупов Даниель Темурович', inn: '771777715041', address: '414041, Астраханская область, г. Астрахань, ул. Балашовская, д. 13, к. 2, кв. 131', signer: 'Павлова Алина Витальевна' };
+const STORES = [
+  { id: 1, name: 'FREEDOM', city: 'Санкт-Петербург', form: 'freedom', brand: 'SNSTUDIO', legal: 'ООО «Фридом»', inn: '', address: '', contract: 'Договор реализации' },
+  { id: 2, name: 'ТА', city: 'Москва', form: 'ta', brand: 'SN Studio', legal: '', inn: '', address: '', contract: 'Договор комиссии' },
+  { id: 3, name: 'THE BONCH', city: 'Москва', form: 'none', brand: 'SN Studio', legal: 'Бонч-Бруевич Татьяна Антоновна', inn: '770372222159',
+    address: '125009, г. Москва, муниципальный округ Арбат, Большой Кисловский, д.5-7, стр.1, 2', contract: 'ДОГОВОР ПРОДАЖИ ТОВАРОВ В МАГАЗИНЕ «THE BONCH» № 1 от 03.09.2026' },
+];
+const SAMPLES = {
+  freedom: '151400234-M 1\n860100235-42 1\n1501004 S 1\n150100231-S x2\n870100220-M 1\n860100235-46 1',
+  ta: '1030100165-L 1\n1030300180-S 1\n181400189-42 2\n190300148-42 1\n871400245-42 1',
+};
+const $ = s => document.querySelector(s);
+const money = v => new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v || 0);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const prices = {};
+let rows = [], doc = 'upd';
+
+$('#store').innerHTML = STORES.map(s => `<option value="${s.id}">${s.name} — ${s.city}</option>`).join('');
+$('#date').value = new Date().toISOString().slice(0, 10);
+const store = () => STORES.find(s => s.id == $('#store').value);
+
+// Same rules as ShipmentParser::parseText in the app
+function parse(text) {
+  const merged = {};
+  for (let raw of text.split(/\r?\n/)) {
+    raw = raw.trim(); if (!raw) continue;
+    let t = raw.replace(/[;,\t]+/g, ' ').replace(/\s+[xх×]\s*(\d+)/gi, ' $1');
+    const parts = t.trim().split(/\s+/);
+    let sku = parts.shift(), qty = 1;
+    if (!sku.includes('-') && parts.length) {
+      const looksSize = !/^\d+$/.test(parts[0]) || (+parts[0] >= 38 && +parts[0] <= 60);
+      if (parts.length >= 2 || looksSize) sku += '-' + parts.shift();
+    }
+    if (parts.length && /^\d+$/.test(parts[parts.length - 1])) qty = +parts[parts.length - 1];
+    let [a, s = ''] = sku.split(/-(.*)/s);
+    s = s.replace(/[Хх]/g, 'X').toUpperCase();
+    sku = a + (s ? '-' + s : '');
+    merged[sku] = (merged[sku] || 0) + Math.max(1, qty);
+  }
+  const st = store();
+  return Object.entries(merged).map(([sku, qty]) => {
+    const p = P[sku];
+    const issues = [], warnings = [];
+    if (!p) issues.push('артикул не найден в каталоге');
+    else {
+      if (!p.tnved) issues.push('нет ТН ВЭД');
+      if (st.form === 'freedom' && !p.ftg) issues.push('нет ТГ FREEDOM');
+      if (st.form === 'ta' && !p.tag) issues.push('нет группы ТА');
+      if (p.codes.length < qty) warnings.push(`кодов маркировки: ${p.codes.length} из ${qty}`);
+    }
+    const art = sku.split('-')[0];
+    return { sku, qty, p, issues, warnings, name: p ? lineName(p) : sku,
+      suggest: p ? [] : Object.keys(P).filter(k => k.split('-')[0] === art) };
+  });
+}
+const lineName = p => `${p.name}, ${p.sku} (${[p.color, p.size].filter(Boolean).join(', ')})`;
+const price = r => prices[r.sku] ?? r.p?.price ?? 0;
+
+function render() {
+  rows = parse($('#lines').value);
+  const body = $('#body');
+  if (!rows.length) {
+    body.innerHTML = '<div class="empty">Вставьте артикулы слева —<br>здесь появится таблица будущего УПД.</div>';
+    $('#foot').hidden = true; $('#status').innerHTML = ''; return;
+  }
+  body.innerHTML = `<div class="scroll"><table><thead><tr><th>Товар</th><th class="r">Кол-во</th><th class="r">Цена, ₽</th><th class="r">Сумма</th></tr></thead><tbody>${rows.map(r => `
+    <tr class="rise"><td style="min-width:220px">${esc(r.name)}
+      ${(r.issues.length || r.warnings.length || r.suggest.length) ? `<div class="chips">${r.issues.map(m => `<span class="chip err">${m}</span>`).join('')}${r.warnings.map(m => `<span class="chip warn">${m}</span>`).join('')}${r.suggest.map(s => `<button class="chip mute" data-from="${esc(r.sku)}" data-to="${esc(s)}">→ ${esc(s)}</button>`).join('')}</div>` : ''}</td>
+      <td class="r">${r.qty}</td>
+      <td class="r"><input class="field price ${r.p && price(r) <= 0 ? 'bad' : ''}" type="number" min="0" step="0.01" data-sku="${esc(r.sku)}" value="${price(r)}" ${r.p ? '' : 'disabled'} aria-label="Цена ${esc(r.sku)}"></td>
+      <td class="r" data-sum="${esc(r.sku)}">${money(price(r) * r.qty)}</td></tr>`).join('')}</tbody></table></div>`;
+  const bad = rows.filter(r => !r.p || r.issues.length).length, warn = rows.filter(r => r.warnings.length).length;
+  $('#status').innerHTML = !bad && !warn ? '<span class="chip ok">всё в порядке</span>'
+    : (bad ? `<span class="chip err">${bad} с ошибками</span>` : '') + (warn ? `<span class="chip warn">${warn} без КИЗ</span>` : '');
+  $('#foot').hidden = false;
+  totals();
+}
+function totals() {
+  $('#total').textContent = money(rows.reduce((s, r) => s + price(r) * r.qty, 0)) + ' ₽';
+  $('#pieces').textContent = rows.reduce((s, r) => s + r.qty, 0) + ' шт. · ' + rows.length + ' поз.';
+  const blocked = rows.some(r => !r.p);
+  $('#make').disabled = blocked; $('#note').hidden = !blocked;
+}
+
+let timer;
+$('#lines').addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(render, 250); });
+$('#store').addEventListener('change', () => { render(); if (!$('#docs').hidden) showDoc(); });
+$('#body').addEventListener('input', e => {
+  if (!e.target.dataset.sku) return;
+  prices[e.target.dataset.sku] = +e.target.value;
+  const r = rows.find(r => r.sku === e.target.dataset.sku);
+  document.querySelector(`[data-sum="${CSS.escape(r.sku)}"]`).textContent = money(price(r) * r.qty);
+  totals(); if (!$('#docs').hidden) showDoc();
+});
+$('#body').addEventListener('click', e => {
+  const b = e.target.closest('[data-from]'); if (!b) return;
+  const from = b.dataset.from, to = b.dataset.to;
+  $('#lines').value = $('#lines').value.split('\n').map(l => {
+    const one = parse(l)[0]; return one && one.sku === from ? `${to} ${one.qty}` : l;
+  }).join('\n');
+  render();
+});
+document.querySelectorAll('[data-sample]').forEach(b => b.addEventListener('click', () => {
+  const k = b.dataset.sample;
+  if (k !== 'clear') $('#store').value = k === 'ta' ? 2 : 1;
+  $('#lines').value = SAMPLES[k] || ''; $('#docs').hidden = true; render();
+}));
+$('#make').addEventListener('click', () => { $('#docs').hidden = false; showDoc(); $('#docs').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); });
+
+// ------- document previews
+function files() {
+  const st = store(), n = $('#num').value;
+  const list = [
+    ['upd', `УПД_${n}.xlsx`, 'УПД, Excel', 'как печатная форма Диадока'],
+    ['xml', `ON_NSCHFDOPPR_….xml`, 'УПД, XML', 'загрузка в Диадок, формат 5.03'],
+  ];
+  if (st.form !== 'none') list.push(['form', st.form === 'freedom' ? 'FREEDOM_спецификация.xlsx' : 'ТА_шаблон_ценников.xlsx', 'Форма ' + st.name, 'в оригинальном файле магазина']);
+  list.push(['kiz', `Маркировка_${n}.xlsx`, 'Коды маркировки', 'КИЗ по каждой позиции']);
+  if (!list.some(f => f[0] === doc)) doc = 'upd';
+  return list;
+}
+function showDoc() {
+  const list = files();
+  $('#files').innerHTML = list.map(([k, file, t, sub]) => `<button class="file" role="tab" aria-selected="${k === doc}" data-doc="${k}"><span class="ext">${esc(file)}</span><span><b>${esc(t)}</b><small>${esc(sub)}</small></span></button>`).join('');
+  const ok = rows.filter(r => r.p);
+  const st = store(), n = esc($('#num').value), d = $('#date').value.split('-').reverse().join('.');
+  const total = ok.reduce((s, r) => s + price(r) * r.qty, 0);
+  let html = '', note = '';
+  if (doc === 'upd') {
+    html = `<div class="hdr"><b>Счет-фактура № ${n} от ${d}</b>  ·  Статус: 1 (УПД)
+(1а) Продавец: ${esc(SELLER.name)}    (2а) ИНН: ${SELLER.inn}
+(2) Адрес: ${esc(SELLER.address)}
+(6) Покупатель: ${esc(st.legal || st.name)}    (6б) ИНН/КПП: ${esc(st.inn || '—')}
+(6а) Адрес: ${esc(st.address || '—')}    (7) Валюта: Российский рубль, 643</div>
+    <table><thead><tr><th>Код товара</th><th>№</th><th>Наименование товара</th><th>Ед.</th><th>Кол-во</th><th>Цена</th><th>Стоимость без налога</th><th>Акциз</th><th>Ставка</th><th>Сумма налога</th><th>Стоимость с налогом</th></tr></thead><tbody>
+    ${ok.map((r, i) => `<tr><td style="font-family:var(--mono)">${esc(r.sku)}</td><td class="r">${i + 1}</td><td>${esc(r.name)}</td><td>796 шт</td><td class="r">${r.qty}</td><td class="r">${money(price(r))}</td><td class="r">${money(price(r) * r.qty)}</td><td>Без акциза</td><td>без НДС</td><td>без НДС</td><td class="r">${money(price(r) * r.qty)}</td></tr>`).join('')}
+    <tr class="total"><td colspan="6">Всего к оплате (9)</td><td class="r">${money(total)}</td><td>×</td><td>×</td><td>без НДС</td><td class="r">${money(total)}</td></tr></tbody></table>
+    <div class="hdr" style="margin:14px 0 0">Отгрузку произвёл: ${esc(SELLER.signer)}
+Основание передачи: ${esc(st.contract || '—')}</div>`;
+    note = 'Раскладка совпадает с УПД из Диадока, которую вы прислали (THE BONCH, 83 строки).';
+  } else if (doc === 'xml') {
+    const x = (t, v, ind) => `${' '.repeat(ind)}<span class="tag">&lt;${t}</span>${v}`;
+    html = `<pre>${esc('<?xml version="1.0" encoding="windows-1251"?>')}
+<span class="tag">&lt;Файл</span> ВерсФорм=<span class="val">"5.03"</span> ВерсПрог=<span class="val">"SN Studio УПД"</span>&gt;
+  <span class="tag">&lt;Документ</span> КНД=<span class="val">"1115131"</span> Функция=<span class="val">"СЧФДОП"</span> ДатаИнфПр=<span class="val">"${d}"</span>&gt;
+    <span class="tag">&lt;СвСчФакт</span> НомерДок=<span class="val">"${n}"</span> ДатаДок=<span class="val">"${d}"</span>&gt;
+      <span class="tag">&lt;СвПрод&gt;</span> … ИННФЛ=<span class="val">"${SELLER.inn}"</span> …
+      <span class="tag">&lt;СвПокуп&gt;</span> … ${esc(st.legal || st.name)} …
+    <span class="tag">&lt;/СвСчФакт&gt;</span>
+    <span class="tag">&lt;ТаблСчФакт&gt;</span>
+${ok.map((r, i) => `      <span class="tag">&lt;СведТов</span> НомСтр=<span class="val">"${i + 1}"</span> НаимТов=<span class="val">"${esc(r.name)}"</span> ОКЕИ_Тов=<span class="val">"796"</span> КолТов=<span class="val">"${r.qty}"</span> ЦенаТов=<span class="val">"${price(r).toFixed(2)}"</span> СтТовБезНДС=<span class="val">"${(price(r) * r.qty).toFixed(2)}"</span> НалСт=<span class="val">"без НДС"</span>&gt;
+        <span class="tag">&lt;ДопСведТов</span> КодТов=<span class="val">"${esc(r.sku)}"</span>&gt;
+          <span class="tag">&lt;НомСредИдентТов&gt;</span>${r.p.codes.slice(0, r.qty).map(c => `
+            <span class="tag">&lt;КИЗ&gt;</span>${esc(c)}<span class="tag">&lt;/КИЗ&gt;</span>`).join('') || '\n            <span style="color:#a33a2e">&lt;!-- коды ещё не загружены --&gt;</span>'}
+          <span class="tag">&lt;/НомСредИдентТов&gt;</span>
+        <span class="tag">&lt;/ДопСведТов&gt;</span>
+      <span class="tag">&lt;/СведТов&gt;</span>`).join('\n')}
+      <span class="tag">&lt;ВсегоОпл</span> СтТовБезНДСВсего=<span class="val">"${total.toFixed(2)}"</span> … /&gt;
+    <span class="tag">&lt;/ТаблСчФакт&gt;</span>
+  <span class="tag">&lt;/Документ&gt;</span>
+<span class="tag">&lt;/Файл&gt;</span></pre>`;
+    note = 'Фрагмент. Полный файл — по формату ФНС 5.03 (ON_NSCHFDOPPR) в кодировке windows-1251, коды маркировки в каждой строке.';
+  } else if (doc === 'form') {
+    const fr = st.form === 'freedom';
+    html = `<table><thead><tr>${(fr ? ['Бренд', 'Артикул', 'Наименование', 'Цвет', 'Размер', 'Кол-во', 'Цена', 'Товарная группа', 'ТН ВЭД', 'GTIN'] : ['Бренд', 'Артикул', 'Наименование', 'Цвет', 'Размер', 'Кол-во', 'Цена', 'Группа ТА', 'ТН ВЭД', 'Штрихкод']).map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>
+    ${ok.map(r => `<tr><td>${esc(st.brand)}</td><td style="font-family:var(--mono)">${esc(r.sku)}</td><td>${esc(r.p.name)}</td><td>${esc(r.p.color)}</td><td>${esc(r.p.size)}</td><td class="r">${r.qty}</td><td class="r">${money(price(r))}</td><td>${esc((fr ? r.p.ftg : r.p.tag) || '—')}</td><td style="font-family:var(--mono)">${esc(r.p.tnved)}</td><td style="font-family:var(--mono)">${esc(r.p.gtin)}</td></tr>`).join('')}</tbody></table>`;
+    note = fr ? 'Заполняется прямо в ваш файл FREEDOM_UPD (лист «Спецификация», с 7-й строки), выпадающие списки «Товарные группы» сохраняются.'
+              : 'Заполняется в шаблон загрузки ценников ТА (с 8-й строки), лист «Товарные группы» сохраняется.';
+  } else {
+    const list = ok.flatMap(r => Array.from({ length: r.qty }, (_, i) => [r, r.p.codes[i]]));
+    html = `<table><thead><tr><th>№</th><th>Артикул</th><th>Наименование</th><th>GTIN</th><th>КИЗ (в УПД)</th></tr></thead><tbody>
+    ${list.map(([r, c], i) => `<tr><td class="r">${i + 1}</td><td style="font-family:var(--mono)">${esc(r.sku)}</td><td>${esc(r.p.name)}</td><td style="font-family:var(--mono)">${esc(r.p.gtin)}</td><td style="font-family:var(--mono)">${c ? esc(c) : '<span style="color:#a33a2e">не хватает кода</span>'}</td></tr>`).join('')}</tbody></table>`;
+    const miss = list.filter(([, c]) => !c).length;
+    note = miss ? `Не хватает кодов: ${miss}. Документы можно скачать сразу — после загрузки кодов они подставятся автоматически.` : 'Все коды на месте.';
+  }
+  $('#sheet').innerHTML = html; $('#sheetNote').textContent = note;
+}
+$('#files').addEventListener('click', e => { const b = e.target.closest('[data-doc]'); if (b) { doc = b.dataset.doc; showDoc(); } });
+['#num', '#date'].forEach(s => $(s).addEventListener('input', () => { if (!$('#docs').hidden) showDoc(); }));
+
+$('#lines').value = SAMPLES.freedom;
+render();
+</script>
