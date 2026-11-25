@@ -163,13 +163,13 @@ for (let d = 0; d < DAYS; d++) {
 P.forEach(p => MPK.forEach(m => p.stock[m] = Math.max(0, Math.round(pois(p.pop * 22 * MP[m].share + 1) - (rnd() < .12 ? 30 : 0)))));
 
 // ---------------- state + aggregation
-const state = { period: 30, mp: 'all', page: 'summary', sort: { k: 'rev', d: -1 }, q: '' };
+const state = { metric: 'rev', period: 30, mp: 'all', page: 'summary', sort: { k: 'rev', d: -1 }, q: '' };
 const mps = () => state.mp === 'all' ? MPK : [state.mp];
 function agg(from, to, list = mps()) {
   const t = { orders: 0, ordSum: 0, sold: 0, rev: 0, ret: 0, retSum: 0, comm: 0, logi: 0, storage: 0, ads: 0, cost: 0, byMp: {}, byProd: {}, byDay: [], byKind: {}, bySize: {}, byColor: {} };
   for (const m of list) t.byMp[m] = { orders: 0, sold: 0, rev: 0, ret: 0, comm: 0, logi: 0, storage: 0, ads: 0, cost: 0 };
   for (let d = Math.max(0, from); d < to; d++) {
-    const day = { date: dayISO(d) }; for (const m of MPK) day[m] = 0; day.orders = 0;
+    const day = { date: dayISO(d) }; for (const m of MPK) { day[m] = 0; day[m + '_o'] = 0; } day.orders = 0;
     for (const m of list) {
       const M = MP[m], bm = t.byMp[m];
       for (const [i, o, s, r, price] of DATA[d][m]) {
@@ -181,7 +181,7 @@ function agg(from, to, list = mps()) {
         const k = t.byKind[p.kind] ??= { rev: 0, sold: 0, ret: 0 }; k.rev += rev; k.sold += s; k.ret += r;
         const z = t.bySize[p.size] ??= { sold: 0, ret: 0 }; z.sold += s; z.ret += r;
         const c = t.byColor[p.color] ??= { rev: 0, sold: 0 }; c.rev += rev; c.sold += s;
-        day[m] += rev; day.orders += o;
+        day[m] += rev; day[m + '_o'] += o; day.orders += o;
       }
       const st = P.reduce((a, p) => a + p.stock[m], 0) * M.storage * (0.8 + 0.4 * d / DAYS);
       const ad = M.ads * (0.7 + 0.6 * d / DAYS) * ((d % 30 > 24) ? 1.6 : 1);
@@ -199,6 +199,8 @@ const delta = (a, b, invert) => { if (!b) return ''; const v = (a - b) / Math.ab
 
 // ---------------- charts
 function areaChart(el, days, keys, opts = {}) {
+  const isO = opts.metric === 'orders', fmt = isO ? v => num(v) + ' шт' : rub;
+  days = days.map(d => { const o = { date: d.date }; keys.forEach(k => o[k] = d[isO ? k + '_o' : k]); return o; });
   const W = el.clientWidth || 800, H = opts.h || 260, L = 56, R = 12, T = 12, B = 26;
   let pts = days; const bucket = days.length > 95 ? 7 : 1;
   if (bucket > 1) { pts = []; for (let i = 0; i < days.length; i += bucket) { const g = days.slice(i, i + bucket), o = { date: g[0].date }; keys.forEach(k => o[k] = g.reduce((a, x) => a + x[k], 0)); pts.push(o); } }
@@ -219,7 +221,7 @@ function areaChart(el, days, keys, opts = {}) {
   svg.onpointermove = e => { const r = svg.getBoundingClientRect(), px = (e.clientX - r.left) * W / r.width;
     const i = Math.max(0, Math.min(pts.length - 1, Math.round((px - L) / (W - L - R) * (pts.length - 1)))), p = pts[i];
     xh.setAttribute('x1', x(i)); xh.setAttribute('x2', x(i)); xh.setAttribute('visibility', 'visible');
-    tip.hidden = false; tip.innerHTML = `<b>${bucket > 1 ? 'Неделя с ' : ''}${p.date.split('-').reverse().join('.')}</b>${keys.slice().reverse().map(k => `<div><span style="display:inline-flex;align-items:center;gap:6px"><i class="dot" style="background:${MP[k].hex}"></i>${MP[k].name}</span><span>${rub(p[k])}</span></div>`).join('')}${keys.length > 1 ? `<div style="border-top:1px solid var(--line);margin-top:4px;padding-top:4px"><span>Всего</span><b>${rub(tot(p))}</b></div>` : ''}`;
+    tip.hidden = false; tip.innerHTML = `<b>${bucket > 1 ? 'Неделя с ' : ''}${p.date.split('-').reverse().join('.')}</b>${keys.slice().reverse().map(k => `<div><span style="display:inline-flex;align-items:center;gap:6px"><i class="dot" style="background:${MP[k].hex}"></i>${MP[k].name}</span><span>${fmt(p[k])}</span></div>`).join('')}${keys.length > 1 ? `<div style="border-top:1px solid var(--line);margin-top:4px;padding-top:4px"><span>Всего</span><b>${fmt(tot(p))}</b></div>` : ''}`;
     const tx = x(i) * r.width / W; tip.style.left = (tx > r.width / 2 ? tx - tip.offsetWidth - 12 : tx + 12) + 'px'; tip.style.top = '8px'; };
   svg.onpointerleave = () => { tip.hidden = true; xh.setAttribute('visibility', 'hidden'); };
 }
@@ -259,6 +261,22 @@ window.addEventListener('hashchange', () => { render(); scrollTo(0, 0); });
 $('#menuBtn').onclick = () => $('#side').classList.toggle('open');
 let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(render, 200); });
 
+// ---------------- order growth week by week
+function growthTable() {
+  const list = mps(), W = 8, weeks = [];
+  for (let w = W; w >= 0; w--) { const e = DAYS - w * 7, o = { from: dayISO(e - 7), to: dayISO(e - 1), tot: 0 };
+    list.forEach(m => { o[m] = DATA.slice(e - 7, e).reduce((a, d) => a + d[m].reduce((q, x) => q + x[1], 0), 0); o.tot += o[m]; }); weeks.push(o); }
+  const g = (a, b) => { if (!b) return ''; const v = (a - b) / b; return `<span class="delta ${v >= 0 ? 'up' : 'down'}" style="margin-left:6px">${v >= 0 ? '▲' : '▼'} ${pct(Math.abs(v))}</span>`; };
+  const last = weeks[W], first = weeks[1], trend = (last.tot - first.tot) / first.tot;
+  const max = Math.max(...weeks.slice(1).map(w => w.tot));
+  return `<div class="card rise" style="margin-bottom:16px"><div class="pad card-h" style="margin:0;padding-bottom:12px">
+    <div><h2>Растут ли заказы</h2><p class="muted" style="font-size:13px;margin-top:2px">Заказы по неделям и рост к предыдущей неделе. За 8 недель: <b style="color:${trend >= 0 ? 'var(--ok)' : 'var(--err)'}">${trend >= 0 ? '+' : '−'}${pct(Math.abs(trend))}</b></p></div>${mpLegend(list)}</div>
+    <div class="scroll"><table><thead><tr><th>Неделя</th>${list.map(m => `<th class="r"><span class="mp-tag"><i class="dot" style="background:${MP[m].hex}"></i>${MP[m].name}</span></th>`).join('')}<th class="r">Всего заказов</th><th style="width:30%"></th></tr></thead><tbody>
+    ${weeks.slice(1).reverse().map((w, i, arr) => { const pw = weeks[W - i - 1]; return `<tr><td style="white-space:nowrap">${w.from.slice(8)}.${w.from.slice(5, 7)} — ${w.to.slice(8)}.${w.to.slice(5, 7)}</td>
+      ${list.map(m => `<td class="r">${num(w[m])}${g(w[m], pw[m])}</td>`).join('')}<td class="r" style="font-weight:600">${num(w.tot)}${g(w.tot, pw.tot)}</td>
+      <td><div style="display:flex;gap:2px;height:10px;border-radius:4px;overflow:hidden;width:${w.tot / max * 100}%" title="${num(w.tot)} заказов">${list.map(m => `<i style="display:block;flex:${w[m]};background:${MP[m].hex}"></i>`).join('')}</div></td></tr>`; }).join('')}</tbody></table></div></div>`;
+}
+
 // ---------------- pages
 function kpis(t, p) {
   const items = [
@@ -277,16 +295,18 @@ function pSummary() {
   <div class="grid k6 rise" style="margin-bottom:16px">${[['Средний чек', rub(t.rev / t.sold)], ['Возвраты', num(t.ret) + ' шт'], ['Комиссия МП', rub(t.comm)], ['Логистика', rub(t.logi)], ['Реклама', rub(t.ads)], ['Маржинальность', pct(t.profit / t.rev)]]
     .map(([l, v]) => `<div class="card kpi"><small>${l}</small><b style="font-size:17px">${v}</b></div>`).join('')}</div>
   <div class="split rise" style="margin-bottom:16px">
-    <div class="card pad"><div class="card-h"><h2>Выручка по дням</h2>${mpLegend()}</div><div class="chart" id="c1"></div></div>
+    <div class="card pad"><div class="card-h"><div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><h2>Динамика</h2><div class="seg" role="group" aria-label="Показатель"><button aria-pressed="${state.metric === 'rev'}" data-metric="rev">Выручка</button><button aria-pressed="${state.metric === 'orders'}" data-metric="orders">Заказы</button></div></div>${mpLegend()}</div><div class="chart" id="c1"></div></div>
     <div class="card pad"><div class="card-h"><h2>Доля площадок</h2></div>
       ${bars(mps().map(m => ({ label: MP[m].name, v: t.byMp[m].rev, color: MP[m].hex })))}
       <div style="margin-top:16px;display:grid;gap:8px">${mps().map(m => `<div style="display:flex;justify-content:space-between;font-size:13px"><span class="mp-tag"><i class="dot" style="background:${MP[m].hex}"></i>${MP[m].name}</span><span>${pct(t.byMp[m].rev / t.rev)} · выкуп ${pct(t.byMp[m].sold / t.byMp[m].orders)}</span></div>`).join('')}</div></div></div>
+  ${growthTable()}
   <div class="split rise">
     <div class="card"><div class="pad card-h" style="margin:0;padding-bottom:12px"><h2>Лидеры продаж</h2><a href="#products" class="muted" style="font-size:13px">Все товары →</a></div>
       <div class="scroll"><table><thead><tr><th>Товар</th><th class="r">Выкуплено</th><th class="r">Выручка</th><th class="r">Прибыль</th></tr></thead><tbody>
       ${top.map(([i, v]) => { const pr = P[i]; const prof = v.rev - v.comm - v.logi - v.cost; return `<tr><td style="min-width:220px"><div>${esc(pr.name)}</div><div class="mono muted">${esc(pr.sku)} · ${esc(pr.color)}</div></td><td class="r">${num(v.sold)}</td><td class="r">${rub(v.rev)}</td><td class="r">${rub(prof)}</td></tr>`; }).join('')}</tbody></table></div></div>
     <div class="card pad"><div class="card-h"><h2>География заказов</h2></div>${bars(REGIONS.map(([l, s]) => ({ label: l, v: t.orders * s, color: 'var(--ink-2)' })), v => num(v) + ' шт')}</div></div>`;
-  areaChart($('#c1'), t.byDay, mps());
+  areaChart($('#c1'), t.byDay, mps(), { metric: state.metric });
+  document.querySelectorAll('[data-metric]').forEach(b => b.onclick = () => { state.metric = b.dataset.metric; render(); });
   $('#exp').onclick = () => toast('В рабочей версии скачивается Excel со всеми цифрами за период.');
 }
 function pProducts() {
