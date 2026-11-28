@@ -92,6 +92,8 @@ tr.total td { font-weight: 600; background: rgb(246 245 241 / .6); }
   .filters { position: static; } .k4, .k3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .k6 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .bar-row { grid-template-columns: 100px minmax(0, 1fr) 76px; } .wf-row { grid-template-columns: 120px minmax(0, 1fr) 92px; } .form-grid { grid-template-columns: minmax(0, 1fr); }
 }
+.only-mob { display: none !important; }
+@media (max-width: 860px) { .only-mob { display: grid !important; } .only-desk { display: none !important; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; } }
 </style>
 
@@ -101,17 +103,14 @@ tr.total td { font-weight: 600; background: rgb(246 245 241 / .6); }
     <a class="brand" href="#summary"><b>SN Studio</b><span>Аналитика маркетплейсов</span></a>
     <nav id="nav"></nav>
     <div class="side-sec eyebrow">Подключено</div>
-    <div class="conn"><i class="dot" style="background:var(--wb)"></i>Wildberries <span class="chip ok" style="margin-left:auto">API</span></div>
-    <div class="conn"><i class="dot" style="background:var(--ozon)"></i>Ozon <span class="chip ok" style="margin-left:auto">API</span></div>
-    <div class="conn"><i class="dot" style="background:var(--lamoda)"></i>Lamoda <span class="chip ok" style="margin-left:auto">API</span></div>
-    <div class="demo-note">Демо на ваших товарах. Продажи, остатки и расходы — примерные цифры. После подключения API здесь будут ваши реальные данные.</div>
+    <div id="conns"></div>
+    <div class="demo-note">Демо на ваших товарах. Продажи и остатки — примерные цифры, расчёт закупки — настоящий движок прогноза. После подключения API здесь будут ваши реальные данные.</div>
   </aside>
   <main id="main"></main>
 </div>
 <div class="toasts" id="toasts"></div>
 
 <script>
-const PRODUCTS = [["0067000197-M","Платье-Пиджак бежевое короткое","Бежевый","M",8900,"ПЛАТЬЕ"],["0067000197-S","Платье-Пиджак бежевое короткое","Бежевый","S",8900,"ПЛАТЬЕ"],["0067000198-M","Платье-Пиджак черное короткое","Черный","M",8900,"ПЛАТЬЕ"],["0067000198-S","Платье-Пиджак черное короткое","Черный","S",8900,"ПЛАТЬЕ"],["0067000199-M","Платье-Пиджак коричневое короткое","Коричневый","M",8900,"ПЛАТЬЕ"],["0067000199-S","Платье-Пиджак коричневое короткое","Коричневый","S",8900,"ПЛАТЬЕ"],["1030100165-L","Пуховик женский","Черный","L",26900,"ПУХОВИК"],["1030100165-M","Пуховик женский","Черный","M",26900,"ПУХОВИК"],["1030100165-S","Пуховик женский","Черный","S",26900,"ПУХОВИК"],["1030100168-L","Пуховик женский с молнией","Черный","L",29900,"ПУХОВИК"],["1030100168-M","Пуховик женский с молнией","Черный","M",29900,"ПУХОВИК"],["1030100168-S","Пуховик женский с молнией","Черный","S",29900,"ПУХОВИК"],["1030100170-L","Пуховик женский c капюшоном","Черный","L",24900,"ПУХОВИК"],["1030100170-M","Пуховик женский c капюшоном","Черный","M",24900,"ПУХОВИК"],["1030100170-S","Пуховик женский c капюшоном","Черный","S",24900,"ПУХОВИК"],["1030100171-L","Пуховик женский c капюшоном","Коричневый","L",24900,"ПУХОВИК"],["1030100171-M","Пуховик женский c капюшоном","Коричневый","M",24900,"ПУХОВИК"],["1030100171-S","Пуховик женский c капюшоном","Коричневый","S",24900,"ПУХОВИК"],["1030100219-M","Кожаный бомбер","Черный","M",15290,""],["1030100219-S","Кожаный бомбер","Черный","S",15290,"КУРТКА"],["1030300166-L","Пуховик женский","Коричневый","L",26900,"ПУХОВИК"],["1030300166-M","Пуховик женский","Коричневый","M",26900,"ПУХОВИК"],["1030300166-S","Пуховик женский","Коричневый","S",26900,"ПУХОВИК"],["1030300180-M","Пуховик женский","Коричневый","M",26900,"ПУХОВИК"],["1030300180-S","Пуховик женский","Коричневый","S",26900,"ПУХОВИК"],["1031200215-M","Кожаный бомбер","Хаки","M",15290,"КУРТКА"],["1031200215-S","Кожаный бомбер","Хаки","S",15290,"КУРТКА"],["1031400167-L","Пуховик женский","Бордовый","L",26900,"ПУХОВИК"],["1031400167-M","Пуховик женский","Бордовый","M",26900,"ПУХОВИК"],["1031400167-S","Пуховик женский","Бордовый","S",26900,"ПУХОВИК"],["150100201-42","Жакет","Черный","42",11490,"ЖАКЕТ"],["150100201-44","Жакет","Черный","44",11490,"ЖАКЕТ"],["150100201-46","Жакет","Черный","46",11490,"ЖАКЕТ"],["150100222-L","Пиджак кожа приталенный","Черный","L",15790,"ЖАКЕТ"],["150100222-M","Пиджак кожа приталенный","Черный","M",15790,"ЖАКЕТ"],["150100222-S","Пиджак кожа приталенный","Черный","S",15790,"ЖАКЕТ"],["150100231-S","Жакет кожаный Ботега","Черный","S",11490,"ЖАКЕТ"],["150100233-M","Жакет кожа","Черный","M",11900,"ЖАКЕТ"],["150100233-S","Жакет кожа","Черный","S",11900,"ЖАКЕТ"],["150100249-M","Пиджак кожа с воротником крокодил","Черный","M",13900,"ЖАКЕТ"],["150100249-S","Пиджак кожа с воротником крокодил","Черный","S",13900,"ЖАКЕТ"],["1501004-M","Жакет бархатный с кисточками","Черный","M",14990,"ЖАКЕТ"],["1501004-S","Жакет бархатный с кисточками","Черный","S",14990,"ЖАКЕТ"],["150300202-42","Жакет","Коричневый","42",11490,"ЖАКЕТ"],["150300202-44","Жакет","Коричневый","44",11490,"ЖАКЕТ"],["150300202-46","Жакет","Коричневый","46",11490,"ЖАКЕТ"],["150300232-M","Жакет кожаный Боттега","Коричневый","M",11490,"ЖАКЕТ"],["150300232-S","Жакет кожаный Боттега","Коричневый","S",11490,"ЖАКЕТ"],["151000200-42","Жакет","Серый","42",11490,"ЖАКЕТ"],["151000200-44","Жакет","Серый","44",11490,"ЖАКЕТ"],["151000200-46","Жакет","Серый","46",11490,"ЖАКЕТ"],["151400221-L","Пиджак кожа приталенный","Бордовый","L",15790,"ЖАКЕТ"],["151400221-M","Пиджак кожа приталенный","Бордовый","M",15790,"ЖАКЕТ"],["151400221-S","Пиджак кожа приталенный","Бордовый","S",15790,"ЖАКЕТ"],["151400234-M","Жакет кожа","Бордовый","M",11900,"ЖАКЕТ"],["151400234-S","Жакет кожа","Бордовый","S",11900,"ЖАКЕТ"],["151400237-M","Жакет Капля кожа крокодил","Бордовый","M",12900,"ЖАКЕТ"],["151400237-S","Жакет Капля кожа крокодил","Бордовый","S",12900,"ЖАКЕТ"],["151400250-M","Пиджак кожа с воротником крокодил","Бордовый","M",13900,"ЖАКЕТ"],["151400250-S","Пиджак кожа с воротником крокодил","Бордовый","S",13900,"ЖАКЕТ"],["180100155-42","Платье с сердечками","Чёрный","42",12900,"ПЛАТЬЕ"],["180100155-44","Платье с сердечками","Чёрный","44",12900,"ПЛАТЬЕ"],["180100188-42","Платье твидовое","Чёрный","42",13590,"ПЛАТЬЕ"],["180100188-44","Платье твидовое","Чёрный","44",13590,"ПЛАТЬЕ"],["180300156-42","Платье с сердечками","Коричневый","42",12900,"ПЛАТЬЕ"],["180300156-44","Платье с сердечками","Коричневый","44",12900,"ПЛАТЬЕ"],["181400189-42","Платье твидовое","Бордовый","42",13590,"ПЛАТЬЕ"],["181400189-44","Платье твидовое","Бордовый","44",13590,"ПЛАТЬЕ"],["190100147-42","Платье с брошью","Чёрный","42",10290,"ПЛАТЬЕ"],["190100147-44","Платье с брошью","Чёрный","44",10290,"ПЛАТЬЕ"],["190100190-42","Платье-пиджак","Черный","42",12390,"ПЛАТЬЕ-ПИДЖАК"],["190100190-44","Платье-пиджак","Черный","44",12390,"ПЛАТЬЕ-ПИДЖАК"],["190300148-42","Платье с брошью","Коричневый","42",10290,"ПЛАТЬЕ"],["190300148-44","Платье с брошью","Коричневый","44",10290,"ПЛАТЬЕ"],["190300191-42","Платье-пиджак","Коричневый","42",12390,"ПЛАТЬЕ-ПИДЖАК"],["190300191-44","Платье-пиджак","Коричневый","44",12390,"ПЛАТЬЕ-ПИДЖАК"],["860100205-44","Брюки","Черный","44",7690,"БРЮКИ"],["860100205-46","Брюки","Черный","46",7690,"БРЮКИ"],["860100235-42","Брюки кожа крокодил","Черный","42",9390,"БРЮКИ"],["860100235-44","Брюки кожа крокодил","Черный","44",9390,"БРЮКИ"],["860100235-46","Брюки кожа крокодил","Черный","46",9390,"БРЮКИ"],["860100243-42","Брюки кожаные","Черный","42",8590,"БРЮКИ"],["860100243-44","Брюки кожаные","Черный","44",8590,"БРЮКИ"],["860100243-46","Брюки кожаные","Черный","46",8590,"БРЮКИ"],["860300206-42","Брюки","Коричневый","42",7690,"БРЮКИ"],["860300206-44","Брюки","Коричневый","44",7690,"БРЮКИ"],["860300206-46","Брюки","Коричневый","46",7690,"БРЮКИ"],["860300241-42","Брюки кожаные","Коричневый","42",8590,"БРЮКИ"],["860300241-44","Брюки кожаные","Коричневый","44",8590,"БРЮКИ"],["860300241-46","Брюки кожаные","Коричневый","46",8590,"БРЮКИ"],["861000204-42","Брюки","Серый","42",7690,"БРЮКИ"],["861000204-44","Брюки","Серый","44",7690,"БРЮКИ"],["861000204-46","Брюки","Серый","46",7690,"БРЮКИ"],["861400236-42","Брюки кожа крокодил","Бордовый","42",9390,"БРЮКИ"],["861400236-44","Брюки кожа крокодил","Бордовый","44",9390,"БРЮКИ"],["861400236-46","Брюки кожа крокодил","Бордовый","46",9390,"БРЮКИ"],["870100220-M","Юбка кожаная","Черный","M",8490,"ЮБКА"],["870100220-S","Юбка кожаная","Черный","S",8490,"ЮБКА"],["870100229-42","Юбка мини кожа крокодил","Черный","42",5590,"ЮБКА"],["870100229-44","Юбка мини кожа крокодил","Черный","44",5590,"ЮБКА"],["870100244-42","Юбка кожаная","Черный","42",5590,"ЮБКА"],["870100244-44","Юбка кожаная","Черный","44",5590,"ЮБКА"],["870300246-42","Юбка кожаная","Коричневый","42",5590,"ЮБКА"],["870300246-44","Юбка кожаная","Коричневый","44",5590,"ЮБКА"],["871200216-M","Юбка кожаная","Хаки","M",8490,"ЮБКА"],["871200216-S","Юбка кожаная","Хаки","S",8490,"ЮБКА"],["871400230-42","Юбка мини кожа крокодил","Бордовый","42",5590,"ЮБКА"],["871400230-44","Юбка мини кожа крокодил","Бордовый","44",5590,"ЮБКА"],["871400245-42","Юбка кожаная","Бордовый","42",5590,"ЮБКА"],["871400245-44","Юбка кожаная","Бордовый","44",5590,"ЮБКА"]];
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const rub = v => new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 0 }).format(Math.round(v || 0)) + ' ₽';
@@ -129,38 +128,9 @@ const MP = {
 const MPK = Object.keys(MP);
 const REGIONS = [['Москва и область', .34], ['Санкт-Петербург', .14], ['Краснодарский край', .07], ['Свердловская обл.', .05], ['Татарстан', .05], ['Новосибирская обл.', .04], ['Ростовская обл.', .04], ['Другие регионы', .27]];
 const RETURN_REASONS = [['Не подошёл размер', .46], ['Не понравился фасон', .21], ['Отличается от фото', .12], ['Брак / дефект', .07], ['Передумал', .14]];
-let seed = 20261125; const rnd = () => (seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296;
-const pois = l => { let L = Math.exp(-l), k = 0, p = 1; do { k++; p *= rnd(); } while (p > L); return k - 1; };
-const DAYS = 180, today = new Date('2026-11-25T00:00:00');
-const dayISO = i => { const d = new Date(today); d.setDate(d.getDate() - (DAYS - 1 - i)); return d.toISOString().slice(0, 10); };
-const P = PRODUCTS.map(([sku, name, color, size, price, kind], i) => {
-  const art = sku.split('-')[0];
-  return { sku, art, name, color, size, price, kind: kind || 'ДРУГОЕ', cost: Math.round(price * (0.3 + rnd() * 0.1) / 10) * 10,
-    pop: Math.pow(rnd(), 2.2) * 1.6 + .05, winter: ['ПУХОВИК', 'КУРТКА'].includes(kind), stock: {} };
-});
-// orders[day][mp][productIndex] = {o: ordered, s: sold (buyout), r: returned}
-const DATA = [];
-for (let d = 0; d < DAYS; d++) {
-  const date = new Date(dayISO(d)); const wd = date.getDay();
-  const season = 0.75 + 0.55 * (d / DAYS);                       // growth into winter
-  const weekly = [1.15, .95, .92, .95, 1.0, 1.08, 1.2][wd];
-  const promo = (d % 30 > 24) ? 1.45 : 1;                         // monthly marketplace sale
-  const row = {};
-  for (const m of MPK) {
-    row[m] = [];
-    P.forEach((p, i) => {
-      const w = p.winter ? (0.3 + 1.7 * d / DAYS) : 1;
-      const o = pois(p.pop * MP[m].share * season * weekly * promo * w * 0.55);
-      if (!o) return;
-      const b = MP[m].buyout[p.kind] ?? MP[m].buyout.def;
-      let s = 0; for (let k = 0; k < o; k++) if (rnd() < b) s++;
-      const disc = m === 'lamoda' ? .9 : m === 'ozon' ? .78 : .72;  // marketplace selling price after discounts
-      row[m].push([i, o, s, o - s, Math.round(p.price * disc * (promo > 1 ? .9 : 1))]);
-    });
-  }
-  DATA.push(row);
-}
-P.forEach(p => MPK.forEach(m => p.stock[m] = Math.max(0, Math.round(pois(p.pop * 22 * MP[m].share + 1) - (rnd() < .12 ? 30 : 0)))));
+// Data comes from the analytics engine (python -m sn_analytics export data.json): the same numbers the real app will show.
+let DAYS = 0, DAYLIST = [], DATA = [], P = [], PLANS = [], D = null;
+const dayISO = i => DAYLIST[Math.max(0, Math.min(DAYS - 1, i))];
 
 // ---------------- state + aggregation
 const state = { metric: 'rev', period: 30, mp: 'all', page: 'summary', sort: { k: 'rev', d: -1 }, q: '' };
@@ -236,7 +206,7 @@ function bars(rows, fmt = rub) {
 }
 
 // ---------------- layout
-const NAV = [['summary', 'Сводка', 'M4 13h4v7H4zM10 8h4v12h-4zM16 4h4v16h-4z'], ['products', 'Товары', 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z'], ['marketplaces', 'Маркетплейсы', 'M4 9l2-5h12l2 5M4 9v11h16V9M4 9h16'],
+const NAV = [['summary', 'Сводка', 'M4 13h4v7H4zM10 8h4v12h-4zM16 4h4v16h-4z'], ['purchase', 'Закупка', 'M3 4h2l2.4 11h11l2-8H6.2M9 20a1 1 0 100-2 1 1 0 000 2zM18 20a1 1 0 100-2 1 1 0 000 2z'], ['products', 'Товары', 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z'], ['marketplaces', 'Маркетплейсы', 'M4 9l2-5h12l2 5M4 9v11h16V9M4 9h16'],
   ['finance', 'Финансы', 'M12 3v18M17 7H9.5a3 3 0 000 6h5a3 3 0 010 6H6'], ['stock', 'Остатки', 'M3 7l9-4 9 4-9 4-9-4zM3 7v10l9 4 9-4V7'], ['returns', 'Возвраты', 'M9 14L4 9l5-5M4 9h11a5 5 0 010 10h-3'], ['connect', 'Подключения', 'M10 14a4 4 0 005.66 0l3-3a4 4 0 00-5.66-5.66l-1 1M14 10a4 4 0 00-5.66 0l-3 3a4 4 0 005.66 5.66l1-1']];
 const svg = d => `<svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" style="flex-shrink:0"><path d="${d}"/></svg>`;
 function filters(withPeriod = true) {
@@ -254,7 +224,7 @@ function render() {
   state.page = NAV.some(n => n[0] === page) ? page : 'summary';
   $('#nav').innerHTML = NAV.map(([k, l, i]) => `<a class="nav" href="#${k}" ${k === state.page ? 'aria-current="page"' : ''}>${svg(i)}${l}</a>`).join('');
   $('#side').classList.remove('open');
-  ({ summary: pSummary, products: pProducts, marketplaces: pMarketplaces, finance: pFinance, stock: pStock, returns: pReturns, connect: pConnect })[state.page]();
+  ({ summary: pSummary, purchase: pPurchase, products: pProducts, marketplaces: pMarketplaces, finance: pFinance, stock: pStock, returns: pReturns, connect: pConnect })[state.page]();
   bindFilters();
 }
 window.addEventListener('hashchange', () => { render(); scrollTo(0, 0); });
@@ -291,7 +261,7 @@ function pSummary() {
   $('#main').innerHTML = `
   <div class="head rise"><div><div class="eyebrow" style="margin-bottom:6px">SN Studio · все маркетплейсы</div><h1>Сводка продаж</h1></div>
     <button class="btn" id="exp">${svg('M12 4v11M7 10l5 5 5-5M5 20h14')} Выгрузить в Excel</button></div>
-  ${filters()}${kpis(t, p)}
+  ${filters()}${attention()}${kpis(t, p)}
   <div class="grid k6 rise" style="margin-bottom:16px">${[['Средний чек', rub(t.rev / t.sold)], ['Возвраты', num(t.ret) + ' шт'], ['Комиссия МП', rub(t.comm)], ['Логистика', rub(t.logi)], ['Реклама', rub(t.ads)], ['Маржинальность', pct(t.profit / t.rev)]]
     .map(([l, v]) => `<div class="card kpi"><small>${l}</small><b style="font-size:17px">${v}</b></div>`).join('')}</div>
   <div class="split rise" style="margin-bottom:16px">
@@ -373,23 +343,6 @@ function pFinance() {
     ${weeks.map(([a, b, w]) => `<tr><td style="white-space:nowrap">${a.slice(8)}.${a.slice(5, 7)} — ${b.slice(8)}.${b.slice(5, 7)}</td><td class="r">${num(w.sold)}</td><td class="r">${rub(w.rev)}</td><td class="r">${rub(w.comm)}</td><td class="r">${rub(w.logi)}</td><td class="r">${rub(w.storage)}</td><td class="r">${rub(w.ads)}</td><td class="r">${rub(w.payout)}</td><td class="r" style="font-weight:500">${rub(w.profit)}</td></tr>`).join('')}</tbody></table></div></div>`;
   $('#exp').onclick = () => toast('В рабочей версии скачивается отчёт P&L в Excel.');
 }
-function pStock() {
-  const t = agg(DAYS - 30, DAYS);
-  const rows = P.map((p, i) => { const sold30 = mps().reduce((a, m) => a + DATA.slice(DAYS - 30).reduce((s, d) => s + d[m].filter(x => x[0] === i).reduce((q, x) => q + x[1], 0), 0), 0) / 30;
-    const stock = mps().reduce((a, m) => a + p.stock[m], 0); const days = sold30 ? stock / sold30 : Infinity; return { p, stock, sold30, days }; })
-    .sort((a, b) => a.days - b.days);
-  const out = rows.filter(r => r.stock === 0 && r.sold30 > 0).length, low = rows.filter(r => r.stock > 0 && r.days < 14).length;
-  const value = rows.reduce((a, r) => a + r.stock * r.p.cost, 0);
-  $('#main').innerHTML = `
-  <div class="head rise"><div><h1>Остатки на складах</h1><p>Сколько дней хватит товара при текущих продажах. Что пора отгружать в первую очередь.</p></div></div>
-  ${filters(false)}
-  <div class="grid k4 rise" style="margin-bottom:16px">${[['Штук на складах', num(rows.reduce((a, r) => a + r.stock, 0))], ['Стоимость остатков (себест.)', rub(value)], ['Закончились', out + ' поз.'], ['Хватит меньше 14 дней', low + ' поз.']]
-    .map(([l, v], i) => `<div class="card kpi"><small>${l}</small><b style="${i > 1 && parseInt(v) ? 'color:var(--err)' : ''}">${v}</b></div>`).join('')}</div>
-  <div class="card scroll rise"><table><thead><tr><th>Товар</th>${MPK.map(m => `<th class="r"><span class="mp-tag"><i class="dot" style="background:${MP[m].hex}"></i>${MP[m].name}</span></th>`).join('')}<th class="r">Заказов в день</th><th class="r">Хватит на</th><th>Статус</th></tr></thead><tbody>
-    ${rows.map(r => { const st = r.stock === 0 && r.sold30 > 0 ? '<span class="chip err">● Закончился</span>' : r.days < 14 ? '<span class="chip warn">▲ Отгрузить</span>' : r.days > 120 ? '<span class="chip mute">Залежался</span>' : '<span class="chip ok">✓ В норме</span>';
-      return `<tr><td style="min-width:230px"><div>${esc(r.p.name)}</div><div class="mono muted">${esc(r.p.sku)}</div></td>${MPK.map(m => `<td class="r" style="${mps().includes(m) ? '' : 'color:var(--line-strong)'}">${num(r.p.stock[m])}</td>`).join('')}
-        <td class="r">${r.sold30.toFixed(1).replace('.', ',')}</td><td class="r">${isFinite(r.days) ? Math.round(r.days) + ' дн.' : '—'}</td><td>${st}</td></tr>`; }).join('')}</tbody></table></div>`;
-}
 function pReturns() {
   const t = cur(), p = prev();
   const byProd = Object.entries(t.byProd).map(([i, v]) => ({ p: P[i], ...v, rate: v.ret / v.orders })).filter(r => r.orders >= 3).sort((a, b) => b.rate - a.rate).slice(0, 12);
@@ -410,7 +363,7 @@ function pConnect() {
   $('#main').innerHTML = `
   <div class="head rise"><div><h1>Подключения</h1><p>Данные подтягиваются из личных кабинетов автоматически каждый час. Ключи хранятся в зашифрованном виде и дают доступ только на чтение.</p></div></div>
   <div style="display:grid;gap:16px;max-width:860px">${MPK.map(m => `<div class="card pad rise">
-    <div class="card-h"><span class="mp-tag" style="font-size:15px"><i class="dot" style="background:${MP[m].hex}"></i>${MP[m].name}</span><span class="chip ok">✓ Подключено · обновлено 12 мин назад</span></div>
+    <div class="card-h"><span class="mp-tag" style="font-size:15px"><i class="dot" style="background:${MP[m].hex}"></i>${MP[m].name}</span>${(D.checks || []).some(c => c.title.startsWith(MP[m].name + ':')) ? '<span class="chip err">● Ошибка: ' + esc((D.checks.find(c => c.title.startsWith(MP[m].name + ':')).detail.split(': ').slice(1).join(': ')) || 'нет данных') + '</span>' : '<span class="chip ok">✓ Подключено · обновлено сегодня</span>'}</div>
     <p class="muted" style="font-size:13px;margin-bottom:12px">Где взять: ${info[m][0]}</p>
     <div class="form-grid"><div><label class="label" for="k_${m}">${info[m][1]}</label><input id="k_${m}" class="field mono" style="width:100%" value="••••••••••••••••${m === 'wb' ? 'a91f' : m === 'ozon' ? '7c02' : 'e5b4'}"></div>
     <div style="display:flex;align-items:flex-end;gap:8px;justify-content:flex-end"><button class="btn" data-sync="${m}">Обновить сейчас</button><button class="btn primary" data-save="${m}">Сохранить</button></div></div></div>`).join('')}
@@ -418,5 +371,168 @@ function pConnect() {
   document.querySelectorAll('[data-sync]').forEach(b => b.onclick = () => toast(`${MP[b.dataset.sync].name}: данные обновлены`));
   document.querySelectorAll('[data-save]').forEach(b => b.onclick = () => toast(`Ключ ${MP[b.dataset.save].name} сохранён`));
 }
-render();
+// ---------------- purchase planning (numbers come from the engine; this code only displays and explains them)
+const ST = {
+  urgent: ['err', 'Срочно', 'закончится раньше, чем успеет прийти новая партия'],
+  order: ['warn', 'Заказать', 'заказать в ближайшие 2 недели'],
+  excess: ['mute', 'Избыток', 'запаса больше чем на полгода'],
+  low_demand: ['mute', 'Мало продаж', 'минимальная партия не продастся за полгода'],
+  ok: ['ok', 'В норме', 'запаса хватает'],
+  no_sales: ['mute', 'Нет продаж', 'нет продаж и нет на складе'],
+};
+const KIND_RU = k => ({ 'ПУХОВИК': 'Пуховики', 'ПЛАТЬЕ': 'Платья', 'ПЛАТЬЕ-ПИДЖАК': 'Платья-пиджаки', 'ЖАКЕТ': 'Жакеты', 'БРЮКИ': 'Брюки', 'ЮБКА': 'Юбки', 'КУРТКА': 'Куртки', 'ДРУГОЕ': 'Другое' })[k] || k;
+const MONTHS = ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь'];
+const dmy = iso => iso ? iso.slice(8, 10) + '.' + iso.slice(5, 7) + '.' + iso.slice(0, 4) : '—';
+const dm = iso => iso ? iso.slice(8, 10) + '.' + iso.slice(5, 7) : '—';
+const addDays = (iso, n) => { const d = new Date(iso + 'T00:00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+const weekToDate = w => { const d = new Date(Date.UTC(+D.today.slice(0, 4), 0, 4)); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7) + (w - 1) * 7); return d.toISOString().slice(0, 10); };
+const chip = s => `<span class="chip ${ST[s][0]}">${s === 'urgent' ? '● ' : s === 'order' ? '▲ ' : s === 'ok' ? '✓ ' : ''}${ST[s][1]}</span>`;
+const pstate = { status: 'action', kind: '', open: null, bmKind: 'ПУХОВИК' };
+
+function why(p) {
+  const w = p.why, have = p.stock + p.incoming, arrive = addDays(D.today, p.lead_time_days);
+  const lines = [];
+  lines.push(`Сейчас продаётся <b>~${num(p.weekly_now)} шт в неделю</b>. Выкупы за последние ${w.sold_last_weeks.length} недель: ${w.sold_last_weeks.join(', ')}.`);
+  lines.push(`Сезон: сейчас спрос в <b>${String(w.season_now).replace('.', ',')}×</b> от средней недели года, пик продаж — неделя ${w.season_peak_week} (≈ ${dm(weekToDate(w.season_peak_week))}). Рост бренда в этом виде товара: ${w.kind_growth_per_month_pct > 0 ? '+' : ''}${String(w.kind_growth_per_month_pct).replace('.', ',')}% в месяц.`);
+  if (p.status === 'low_demand') {
+    lines.push(`Партия, заказанная сегодня, придёт ${dmy(arrive)}. За полгода после этого продастся всего ~${num(w.demand_after_arrival_26w)} шт — меньше минимальной партии ${p.min_batch} шт. <b>Заказывать невыгодно</b>: останется на складе.`);
+  } else if (p.status === 'excess') {
+    lines.push(`На складах и в пути ${num(have)} шт — больше, чем продастся за полгода. Через 26 недель останется ~<b>${num(p.leftover_after_season)} шт</b>. Стоит подумать о скидке или перераспределении.`);
+  } else if (p.status === 'ok' || p.status === 'no_sales') {
+    lines.push(p.stockout ? `Запаса ${num(have)} шт хватит до ${dmy(p.stockout)}. Последний день, чтобы заказать без перебоя: <b>${dmy(p.order_by)}</b>.` : `Запаса ${num(have)} шт хватит больше чем на год при текущих продажах.`);
+  } else {
+    lines.push(`Партия, заказанная сегодня, придёт через ${p.lead_time_days} дн. — <b>${dmy(arrive)}</b>. До этого продастся ~${num(w.demand_before_arrival)} шт, на складах и в пути ${num(have)} шт → ${w.stock_at_arrival >= 0
+      ? `к приходу останется ${num(w.stock_at_arrival)} шт.` : `к приходу <b>не хватит ~${num(-w.stock_at_arrival)} шт</b>: товар закончится ${dmy(p.stockout)}, эти продажи уже не спасти — тем важнее не опоздать дальше.`}`);
+    lines.push(`За 4 недели после прихода партии нужно ~${num(w.demand_after_arrival_4w)} шт + страховой запас ${num(p.safety_stock)} шт (на случай всплеска спроса)${w.stock_at_arrival > 0 ? ` − остаток к приходу ${num(w.stock_at_arrival)} шт` : ''} = ${num(Math.ceil(w.raw_need))} шт.`);
+    lines.push(`Минимальная партия ${p.min_batch} шт → <b>заказать ${num(p.order_qty)} шт</b>${p.status === 'order' ? `, не позже ${dmy(p.order_by)}` : ', сейчас'}.`);
+  }
+  const t = w.settings;
+  lines.push(`<span class="muted">Настройки прогноза для вида «${KIND_RU(p.kind).toLowerCase()}»: уровень продаж по ${t.level_weeks} нед., сезон сглажен ±${t.smooth_weeks} нед.${D.tuning.some(x => x.kind === p.kind && (x.level_weeks !== 6 || x.smooth_weeks !== 2)) ? ' Подобраны автоматически на истории бренда.' : ''}</span>`);
+  return `<ol style="margin:0;padding-left:18px;display:grid;gap:6px">${lines.map(l => `<li>${l}</li>`).join('')}</ol>`;
+}
+
+function historyChart(el, p) {
+  const hist = p.history, fc = p.weekly_next, n = hist.length + fc.length;
+  const W = el.clientWidth || 700, H = 200, L = 40, R = 10, T = 10, B = 24;
+  const max = Math.max(1, ...hist, ...fc) * 1.1, step = niceStep(max / 3), top = step * Math.ceil(max / step);
+  const x = i => L + (W - L - R) * i / (n - 1), y = v => T + (H - T - B) * (1 - v / top);
+  let g = '';
+  for (let v = 0; v <= top + 1e-9; v += step) g += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${num(v)}</text>`;
+  const weekIso = i => i < hist.length ? D.history_weeks[i] : addDays(D.history_weeks[hist.length - 1], 7 * (i - hist.length + 1));
+  const every = Math.max(8, Math.ceil(n * 48 / (W - L - R)));
+  for (let i = 0; i < n; i += every) g += `<text x="${x(i)}" y="${H - 6}" text-anchor="middle">${dm(weekIso(i))}</text>`;
+  const line = (vals, off) => vals.map((v, i) => `${i ? 'L' : 'M'}${x(i + off)},${y(v)}`).join('');
+  const nowX = x(hist.length - 0.5);
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="Продажи по неделям и прогноз">${g}
+    <rect x="${nowX}" y="${T}" width="${W - R - nowX}" height="${H - T - B}" fill="var(--accent-soft)" opacity=".6"/>
+    <text x="${nowX + 6}" y="${T + 12}" style="fill:var(--accent)">прогноз</text>
+    <path d="${line(hist, 0)}" fill="none" stroke="var(--ink-2)" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M${x(hist.length - 1)},${y(hist[hist.length - 1])}${line(fc, hist.length).replace('M', 'L')}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-dasharray="5 4"/>
+    <line class="xh" y1="${T}" y2="${H - B}" stroke="var(--ink-2)" visibility="hidden"/>
+    <rect x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="transparent"/></svg><div class="tip" hidden></div>`;
+  const svg = el.querySelector('svg'), tip = el.querySelector('.tip'), xh = el.querySelector('.xh');
+  svg.onpointermove = e => { const r = svg.getBoundingClientRect(), px = (e.clientX - r.left) * W / r.width;
+    const i = Math.max(0, Math.min(n - 1, Math.round((px - L) / (W - L - R) * (n - 1)))), isF = i >= hist.length;
+    xh.setAttribute('x1', x(i)); xh.setAttribute('x2', x(i)); xh.setAttribute('visibility', 'visible');
+    tip.hidden = false; tip.innerHTML = `<b>Неделя с ${dmy(weekIso(i))}</b><div><span>${isF ? 'Прогноз' : 'Выкуплено'}</span><span>${isF ? '~' + (fc[i - hist.length]).toFixed(1).replace('.', ',') : hist[i]} шт</span></div>`;
+    const tx = x(i) * r.width / W; tip.style.left = (tx > r.width / 2 ? tx - tip.offsetWidth - 12 : tx + 12) + 'px'; tip.style.top = '8px'; };
+  svg.onpointerleave = () => { tip.hidden = true; xh.setAttribute('visibility', 'hidden'); };
+}
+
+function bestMonthsChart(kind) {
+  const rows = D.best_months.filter(r => r.kind === kind), byM = Object.fromEntries(rows.map(r => [r.month, r]));
+  const max = Math.max(1, ...rows.map(r => r.avg_profit)), best = rows.slice().sort((a, b) => b.avg_profit - a.avg_profit)[0];
+  return `<div style="display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px;align-items:end;height:120px;margin-top:8px" role="img" aria-label="Средняя прибыль по месяцам">
+    ${MONTHS.map((m, i) => { const r = byM[i + 1], v = r ? Math.max(0, r.avg_profit) : 0;
+      return `<div title="${m}: прибыль ${rub(r?.avg_profit || 0)}, продано ~${num(r?.avg_sold || 0)} шт" style="height:${Math.max(2, v / max * 100)}%;background:${r && r === best ? 'var(--accent)' : 'var(--line-strong)'};border-radius:4px 4px 0 0"></div>`; }).join('')}</div>
+    <div style="display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px;font-size:11px;color:var(--muted);text-align:center;margin-top:4px">${MONTHS.map(m => `<span>${m.slice(0, 3)}</span>`).join('')}</div>
+    ${best ? `<p class="note">Лучший месяц — <b style="color:var(--ink)">${MONTHS[best.month - 1]}</b>: в среднем ${rub(best.avg_profit)} прибыли, ~${num(best.avg_sold)} шт. Партия должна быть на складе до начала роста продаж.</p>` : ''}`;
+}
+
+function pPurchase() {
+  const cost = i => P[i].cost || 0;
+  const act = PLANS.filter(p => p.status === 'urgent' || p.status === 'order');
+  const units = act.reduce((a, p) => a + p.order_qty, 0), money = act.reduce((a, p) => a + p.order_qty * cost(p.i), 0);
+  const noCost = act.filter(p => !P[p.i].cost).length;
+  const excess = PLANS.filter(p => p.status === 'excess'), frozen = excess.reduce((a, p) => a + p.leftover_after_season * cost(p.i), 0);
+  const kinds = [...new Set(PLANS.map(p => p.kind))].sort();
+  const filt = { action: p => p.status === 'urgent' || p.status === 'order', urgent: p => p.status === 'urgent', order: p => p.status === 'order', excess: p => p.status === 'excess', low_demand: p => p.status === 'low_demand', all: () => true }[pstate.status];
+  const rows = PLANS.filter(filt).filter(p => !pstate.kind || p.kind === pstate.kind);
+  const count = f => PLANS.filter(f).filter(p => !pstate.kind || p.kind === pstate.kind).length;
+  $('#main').innerHTML = `
+  <div class="head rise"><div><div class="eyebrow" style="margin-bottom:6px">Расчёт на ${dmy(D.today)} · все площадки</div><h1>Закупка</h1>
+    <p>Сколько заказать на производстве и до какой даты, чтобы не остаться без товара в сезон и не заморозить деньги в остатках.</p></div></div>
+  <div class="grid k4 rise" style="margin-bottom:16px">
+    <div class="card kpi hero"><small>Заказать сейчас</small><b>${num(units)} шт</b><span class="delta" style="color:rgb(255 255 255 / .7)">${act.length} позиций</span></div>
+    <div class="card kpi"><small>Сумма закупки (себестоимость)</small><b>${rub(money)}</b>${noCost ? `<span class="delta down">без ${noCost} поз. — нет себестоимости</span>` : ''}</div>
+    <div class="card kpi"><small>Срочно</small><b style="color:${PLANS.some(p => p.status === 'urgent') ? 'var(--err)' : 'inherit'}">${PLANS.filter(p => p.status === 'urgent').length} поз.</b><span class="muted" style="font-size:12px">закончатся до прихода партии</span></div>
+    <div class="card kpi"><small>Избыток на складах</small><b>${rub(frozen)}</b><span class="muted" style="font-size:12px">${excess.length} поз. · заморожено в остатках</span></div></div>
+  <div class="filters rise">
+    <div class="seg" role="group" aria-label="Что показать">${[['action', 'К заказу', f => f.status === 'urgent' || f.status === 'order'], ['urgent', 'Срочно', f => f.status === 'urgent'], ['order', 'Заказать', f => f.status === 'order'], ['excess', 'Избыток', f => f.status === 'excess'], ['low_demand', 'Мало продаж', f => f.status === 'low_demand'], ['all', 'Все', () => true]]
+      .map(([k, l, f]) => `<button aria-pressed="${pstate.status === k}" data-ps="${k}">${l} <span class="muted">${count(f)}</span></button>`).join('')}</div>
+    <select class="field" id="pkind" aria-label="Вид товара"><option value="">Все виды товара</option>${kinds.map(k => `<option value="${k}" ${pstate.kind === k ? 'selected' : ''}>${KIND_RU(k)}</option>`).join('')}</select></div>
+  <div class="only-mob rise" style="display:grid;gap:10px;margin-bottom:16px">${rows.map(p => `<div class="card" style="padding:14px 16px">
+      <div data-open="${esc(p.sku)}" style="cursor:pointer"><div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start"><div style="min-width:0"><div>${esc(p.name)} <span class="muted">· ${esc(p.size)}</span></div><div class="mono muted">${esc(p.sku)}</div></div>${chip(p.status)}</div>
+      ${p.order_qty ? `<div style="margin-top:8px;font-size:17px;font-weight:600">Заказать ${num(p.order_qty)} шт <span style="font-size:13px;font-weight:500;color:${p.status === 'urgent' ? 'var(--err)' : 'var(--ink-2)'}">${p.status === 'urgent' ? 'сейчас' : 'до ' + dm(p.order_by)}</span></div>` : ''}
+      <div class="muted" style="font-size:12.5px;margin-top:6px">Склад ${num(p.stock)}${p.incoming ? ` · в пути ${num(p.incoming)}` : ''} · ~${p.weekly_now.toFixed(1).replace('.', ',')} шт/нед · закончится ${dm(p.stockout)}</div></div>
+      ${pstate.open === p.sku ? `<div style="margin-top:12px;border-top:1px solid var(--line);padding-top:12px;display:grid;gap:12px"><div class="chart" id="pchart-m"></div><div style="font-size:13.5px;line-height:1.55"><b style="font-weight:600;display:block;margin-bottom:6px">Почему такая рекомендация</b>${why(p)}</div></div>` : ''}</div>`).join('') || '<div class="card empty">Здесь пусто — по этому фильтру действий не нужно.</div>'}</div>
+  <div class="card rise only-desk" style="margin-bottom:16px"><div class="scroll"><table><thead><tr><th>Товар</th><th class="r">На складах</th><th class="r">В пути</th><th class="r">Прогноз, шт/нед</th><th class="r">Закончится</th><th class="r">Заказать</th><th class="r">До</th><th>Статус</th></tr></thead><tbody>
+    ${rows.map(p => `<tr class="link" data-open="${esc(p.sku)}"><td style="min-width:230px"><div>${esc(p.name)} <span class="muted">· ${esc(p.size)}</span></div><div class="mono muted">${esc(p.sku)}</div></td>
+      <td class="r">${num(p.stock)}</td><td class="r">${p.incoming ? num(p.incoming) : '<span class="muted">—</span>'}</td><td class="r">${p.weekly_now.toFixed(1).replace('.', ',')}</td>
+      <td class="r" style="${p.stockout && p.stockout < addDays(D.today, p.lead_time_days) ? 'color:var(--err)' : ''}">${dm(p.stockout)}</td>
+      <td class="r" style="font-weight:600;font-size:14px">${p.order_qty ? num(p.order_qty) : '<span class="muted" style="font-weight:400">—</span>'}</td>
+      <td class="r">${p.order_qty ? (p.status === 'urgent' ? '<b style="color:var(--err)">сейчас</b>' : dm(p.order_by)) : '<span class="muted">—</span>'}</td><td>${chip(p.status)}</td></tr>
+      ${pstate.open === p.sku ? `<tr><td colspan="8" style="background:rgb(246 245 241 / .6);padding:16px 20px">
+        <div class="half" style="gap:20px"><div style="min-width:0"><div class="card-h" style="margin-bottom:6px"><b style="font-weight:600">Продажи по неделям и прогноз</b><div class="legend"><span><i class="dot" style="background:var(--ink-2)"></i>Выкуплено</span><span><i class="dot" style="background:var(--accent)"></i>Прогноз</span></div></div><div class="chart" id="pchart"></div></div>
+        <div style="font-size:13.5px;line-height:1.55"><b style="font-weight:600;display:block;margin-bottom:8px">Почему такая рекомендация</b>${why(p)}</div></div></td></tr>` : ''}`).join('') || '<tr><td colspan="8" class="empty">Здесь пусто — по этому фильтру действий не нужно.</td></tr>'}</tbody></table></div></div>
+  <div class="half rise">
+    <div class="card pad"><div class="card-h"><h2>Самые прибыльные месяцы</h2><select class="field" id="bmkind" aria-label="Вид товара">${kinds.filter(k => k !== 'ДРУГОЕ').map(k => `<option value="${k}" ${pstate.bmKind === k ? 'selected' : ''}>${KIND_RU(k)}</option>`).join('')}</select></div>${bestMonthsChart(pstate.bmKind)}</div>
+    <div class="card"><div class="pad" style="padding-bottom:10px"><h2>Сроки и точность прогноза</h2><p class="muted" style="font-size:13px;margin-top:2px">Ошибка прогноза на последних 4 неделях: <b style="color:var(--ink)">${String(D.backtest.wape_pct).replace('.', ',')}%</b>. Настройки подбираются автоматически раз в месяц на истории бренда.</p></div>
+      <div class="scroll"><table><thead><tr><th>Вид товара</th><th class="r">Срок поставки</th><th class="r">Мин. партия</th><th class="r">Ошибка прогноза</th></tr></thead><tbody>
+      ${D.terms.filter(t => t.kind !== 'ДРУГОЕ').map(t => { const tu = D.tuning.find(x => x.kind === t.kind); return `<tr><td>${KIND_RU(t.kind)}</td><td class="r">${t.lead_time_days} дн.</td><td class="r">${t.min_batch} шт</td><td class="r">${tu ? String(tu.error_pct).replace('.', ',') + '%' : '—'}</td></tr>`; }).join('')}</tbody></table></div></div></div>
+  <p class="note rise">Как считается: прогноз = текущий уровень продаж × сезонность вида товара (по истории за 2 года) × рост бренда. Заказ = спрос за 4 недели после прихода партии + страховой запас − остаток к приходу, с округлением до минимальной партии. Сроки поставки и минимальные партии — примерные, их нужно уточнить у производства.</p>`;
+  document.querySelectorAll('[data-ps]').forEach(b => b.onclick = () => { pstate.status = b.dataset.ps; pstate.open = null; pPurchase(); });
+  $('#pkind').onchange = e => { pstate.kind = e.target.value; if (e.target.value && e.target.value !== 'ДРУГОЕ') pstate.bmKind = e.target.value; pstate.open = null; pPurchase(); };
+  $('#bmkind').onchange = e => { pstate.bmKind = e.target.value; pPurchase(); };
+  document.querySelectorAll('[data-open]').forEach(tr => tr.onclick = () => { pstate.open = pstate.open === tr.dataset.open ? null : tr.dataset.open; pPurchase(); });
+  const open = PLANS.find(p => p.sku === pstate.open); if (open) historyChart(matchMedia('(max-width: 860px)').matches ? $('#pchart-m') : $('#pchart'), open);
+}
+
+function pStock() {
+  const rows = PLANS.map(pl => ({ pl, p: P[pl.i], stock: mps().reduce((a, m) => a + P[pl.i].stock[m], 0) }));
+  const out = PLANS.filter(p => p.stock + p.incoming === 0 && p.weekly_now >= 1).length, soon = PLANS.filter(p => p.status === 'urgent').length;
+  const value = rows.reduce((a, r) => a + r.stock * (r.p.cost || 0), 0);
+  $('#main').innerHTML = `
+  <div class="head rise"><div><h1>Остатки на складах</h1><p>Сколько товара на каждой площадке и когда он закончится при прогнозе продаж. Что заказывать — на странице <a href="#purchase" style="text-decoration:underline">Закупка</a>.</p></div></div>
+  ${filters(false)}
+  <div class="grid k4 rise" style="margin-bottom:16px">${[['Штук на складах', num(rows.reduce((a, r) => a + r.stock, 0))], ['Стоимость остатков (себест.)', rub(value)], ['Закончились ходовые', out + ' поз.'], ['Закончатся до прихода партии', soon + ' поз.']]
+    .map(([l, v], i) => `<div class="card kpi"><small>${l}</small><b style="${i > 1 && parseInt(v) ? 'color:var(--err)' : ''}">${v}</b></div>`).join('')}</div>
+  <div class="card scroll rise"><table><thead><tr><th>Товар</th>${MPK.map(m => `<th class="r"><span class="mp-tag"><i class="dot" style="background:${MP[m].hex}"></i>${MP[m].name}</span></th>`).join('')}<th class="r">В пути</th><th class="r">Прогноз, шт/нед</th><th class="r">Закончится</th><th>Статус</th></tr></thead><tbody>
+    ${rows.map(({ pl, p }) => `<tr class="link" onclick="pstate.open='${esc(pl.sku)}';pstate.status='all';go('purchase')"><td style="min-width:230px"><div>${esc(p.name)}</div><div class="mono muted">${esc(p.sku)}</div></td>
+      ${MPK.map(m => `<td class="r" style="${mps().includes(m) ? '' : 'color:var(--line-strong)'}">${num(p.stock[m])}</td>`).join('')}<td class="r">${pl.incoming ? num(pl.incoming) : '<span class="muted">—</span>'}</td>
+      <td class="r">${pl.weekly_now.toFixed(1).replace('.', ',')}</td><td class="r">${dm(pl.stockout)}</td><td>${chip(pl.status)}</td></tr>`).join('')}</tbody></table></div>`;
+}
+const go = h => { location.hash = h; };
+
+function attention() {
+  const items = (D.checks || []).filter(c => c.level !== 'info');
+  const urgent = PLANS.filter(p => p.status === 'urgent').length;
+  if (!items.length && !urgent) return '';
+  return `<div class="card pad rise" style="margin-bottom:16px;border-color:rgb(163 58 46 / .25)"><h2 style="margin-bottom:8px">Требует внимания</h2><div style="display:grid;gap:6px;font-size:13.5px">
+    ${urgent ? `<div><span class="chip err">● Закупка</span> ${urgent} позиций закончатся раньше, чем придёт новая партия. <a href="#purchase" style="text-decoration:underline">Открыть закупку</a></div>` : ''}
+    ${items.map(c => `<div><span class="chip ${c.level === 'critical' ? 'err' : 'warn'}">${c.level === 'critical' ? '● Важно' : '▲ Проверить'}</span> <b style="font-weight:500">${esc(c.title)}</b> — ${esc(c.detail)}${c.items.length ? ` <span class="muted">${esc(c.items.slice(0, 3).join(', '))}${c.items.length > 3 ? '…' : ''}</span>` : ''}</div>`).join('')}</div></div>`;
+}
+
+function drawConns() {
+  const bad = Object.fromEntries((D.checks || []).filter(c => /не обновляются|устарели/.test(c.title)).map(c => [MPK.find(m => c.title.startsWith(MP[m].name)), c.level]));
+  $('#conns').innerHTML = MPK.map(m => `<div class="conn"><i class="dot" style="background:${MP[m].hex}"></i>${MP[m].name} ${bad[m] ? `<span class="chip ${bad[m] === 'critical' ? 'err' : 'warn'}" style="margin-left:auto" title="Ошибка загрузки">ошибка</span>` : '<span class="chip ok" style="margin-left:auto">API</span>'}</div>`).join('');
+}
+
+fetch('data.json').then(r => r.json()).then(d => {
+  D = d; DAYLIST = d.days; DAYS = d.days.length; DATA = d.sales; PLANS = d.plans;
+  P = d.products.map(([sku, name, color, size, price, kind, cost], i) => ({ sku, art: sku.split('-')[0], name, color, size, price, kind, cost: cost || 0,
+    stock: { wb: d.stock[i][0], ozon: d.stock[i][1], lamoda: d.stock[i][2] } }));
+  drawConns(); render();
+}).catch(() => { $('#main').innerHTML = '<div class="empty">Не удалось загрузить данные. Обновите страницу.</div>'; });
+
 </script>

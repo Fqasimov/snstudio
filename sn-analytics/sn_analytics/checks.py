@@ -4,6 +4,8 @@ from datetime import date, datetime, timedelta
 
 from . import forecast
 
+NAMES = {"wb": "Wildberries", "ozon": "Ozon", "lamoda": "Lamoda"}
+
 
 def run(con, today: date | None = None) -> list[dict]:
     today = today or date.today()
@@ -16,9 +18,9 @@ def run(con, today: date | None = None) -> list[dict]:
     for r in con.execute("SELECT marketplace, MAX(finished_at) t FROM sync_log GROUP BY marketplace"):
         last = con.execute("SELECT ok, message FROM sync_log WHERE marketplace=? AND finished_at=?", (r["marketplace"], r["t"])).fetchone()
         if not last["ok"]:
-            add("critical", f"{r['marketplace']}: данные не обновляются", f"Последняя загрузка {r['t']} с ошибкой: {last['message']}")
+            add("critical", f"{NAMES.get(r['marketplace'], r['marketplace'])}: данные не обновляются", f"Последняя загрузка {r['t']} с ошибкой: {last['message']}")
         elif datetime.fromisoformat(r["t"]) < datetime.combine(today, datetime.min.time()) - timedelta(hours=24):
-            add("warning", f"{r['marketplace']}: данные устарели", f"Последняя успешная загрузка {r['t']}")
+            add("warning", f"{NAMES.get(r['marketplace'], r['marketplace'])}: данные устарели", f"Последняя успешная загрузка {r['t']}")
 
     # 2. Missing cost price - profit and margin are wrong without it
     no_cost = [r["sku"] for r in con.execute("SELECT sku FROM products WHERE cost IS NULL OR cost <= 0")]

@@ -54,7 +54,7 @@ def test_backtest_accuracy_is_reasonable(con):
 
 def test_checks_find_planted_problems(con):
     titles = " ".join(i["title"] for i in checks.run(con, TODAY))
-    assert "lamoda" in titles and "себестоимости" in titles
+    assert "Lamoda" in titles and "себестоимости" in titles
 
 
 def test_tools_reject_unknown_args_and_names(con):
