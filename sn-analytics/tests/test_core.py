@@ -90,3 +90,12 @@ def test_assistant_cannot_change_data_without_confirmation(con):
     fake = FakeModel([{"calls": [("set_supply_terms", {"kind": "ПУХОВИК", "lead_time_days": 5})]}, {"text": "ок"}])
     assistant.ask(con, "поменяй срок", TODAY, client=fake, model="m")
     assert con.execute("SELECT lead_time_days FROM supply_terms WHERE kind='ПУХОВИК'").fetchone()[0] == before
+
+
+def test_tuning_never_makes_latest_month_worse():
+    c = db.connect(":memory:")
+    demo_data.fill(c, TODAY)
+    res = forecast.tune(c, TODAY, cutoffs=3)
+    total = res[-1]
+    assert total["kind"] == "ВСЕ" and total["holdout_error_pct"] <= total["holdout_default_error_pct"]
+    assert forecast.load_params(c)                       # settings saved and used by plan()

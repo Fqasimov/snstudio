@@ -3,6 +3,7 @@
   python -m sn_analytics plan [--kind ПУХОВИК]   purchase plan
   python -m sn_analytics why 1030100168-L        full calculation for one item
   python -m sn_analytics checks                  data and forecast checks
+  python -m sn_analytics tune                    choose forecast settings per product kind on the brand's history
   python -m sn_analytics ask "вопрос"            ask the assistant (needs YANDEX_API_KEY, YANDEX_FOLDER_ID)
 Add --today YYYY-MM-DD to any command to work as of another date (example data ends 2026-11-28)."""
 
@@ -17,7 +18,7 @@ LABEL = {"urgent": "СРОЧНО", "order": "заказать", "excess": "из�
 
 def main() -> None:
     ap = argparse.ArgumentParser(prog="sn_analytics")
-    ap.add_argument("cmd", choices=["demo", "plan", "why", "checks", "ask", "brief"])
+    ap.add_argument("cmd", choices=["demo", "plan", "why", "checks", "tune", "ask", "brief"])
     ap.add_argument("arg", nargs="?")
     ap.add_argument("--db", default="sn_analytics.db")
     ap.add_argument("--kind")
@@ -40,6 +41,14 @@ def main() -> None:
     elif a.cmd == "checks":
         for i in checks.run(con, today):
             print(f"[{i['level']}] {i['title']}\n  {i['detail']}" + "".join(f"\n  - {x}" for x in i["items"][:8]))
+    elif a.cmd == "tune":
+        for r in forecast.tune(con, today):
+            if r["kind"] == "ВСЕ":
+                print(f"\nИтого на последнем месяце: ошибка {r['holdout_error_pct']}% (было {r['holdout_default_error_pct']}%), "
+                      f"проверено {r['combinations_tested']} вариантов настроек на {r['past_dates']} датах в прошлом")
+            else:
+                print(f"{r['kind']:<14} {'новые' if r['adopted'] else 'прежние'} настройки: уровень по {r['level_weeks']} нед., "
+                      f"сглаживание сезона ±{r['smooth_weeks']} нед. Ошибка на последнем месяце {r['holdout_error_pct']}% (было {r['holdout_default_error_pct']}%)")
     elif a.cmd == "ask":
         print(assistant.ask(con, a.arg, today, confirm=lambda n, args: input(f"Подтвердить {n} {args}? (да/нет) ").strip().lower() == "да")[0])
     elif a.cmd == "brief":

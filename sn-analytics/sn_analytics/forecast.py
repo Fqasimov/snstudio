@@ -20,7 +20,7 @@ from dataclasses import dataclass, field, asdict
 from datetime import date, timedelta
 
 WEEKS_HISTORY = 104
-LEVEL_WEEKS = 6           # recent weeks used for the current level
+DEFAULT_PARAMS = {"level_weeks": 6, "smooth_weeks": 2}   # replaced per product kind by tune()
 REVIEW_WEEKS = 4          # orders are placed roughly once a month
 SERVICE_Z = 1.28          # safety stock for ~90% chance of not running out
 OVERSTOCK_WEEKS = 26      # more than half a year of stock = excess
@@ -83,7 +83,7 @@ def yearly_growth(values: list[float]) -> float:
     return max(-0.005, min(0.01, annual ** (1 / 52) - 1))      # capped: -0.5%..+1% a week
 
 
-def seasonal_index(kind_series: list[float], weeks: list[date]) -> tuple[dict[int, float], float]:
+def seasonal_index(kind_series: list[float], weeks: list[date], smooth_weeks: int = 2) -> tuple[dict[int, float], float]:
     """Week-of-year -> demand relative to an average week (1.0), and the weekly growth rate.
 
     Each week is compared with the brand's growth curve, not with a calendar-year average:
@@ -103,15 +103,23 @@ def seasonal_index(kind_series: list[float], weeks: list[date]) -> tuple[dict[in
         ratios.setdefault(weeks[i].isocalendar()[1], []).append(v / (base * curve[i]))
     raw = {w: sum(v) / len(v) for w, v in ratios.items()}
     smooth = {}
-    for w in range(1, 54):                          # ±2 weeks moving average, wraps around the year
-        near = [raw.get((w + k - 1) % 53 + 1) for k in range(-2, 3)]
+    for w in range(1, 54):                          # ±smooth_weeks moving average, wraps around the year
+        near = [raw.get((w + k - 1) % 53 + 1) for k in range(-smooth_weeks, smooth_weeks + 1)]
         near = [x for x in near if x is not None]
         smooth[w] = max(0.02, sum(near) / len(near)) if near else 1.0
     return smooth, growth
 
 
-def plan(con, cutoff: date | None = None, sku: str | None = None) -> list[Plan]:
+def load_params(con) -> dict[str, dict]:
+    """Tuned settings per product kind (see tune()); kinds without a row use DEFAULT_PARAMS."""
+    return {r["kind"]: {"level_weeks": r["level_weeks"], "smooth_weeks": r["smooth_weeks"]}
+            for r in con.execute("SELECT * FROM forecast_params")}
+
+
+def plan(con, cutoff: date | None = None, sku: str | None = None, params: dict[str, dict] | None = None) -> list[Plan]:
     cutoff = cutoff or date.today()
+    params = load_params(con) if params is None else params
+    prm = lambda kind: {**DEFAULT_PARAMS, **params.get(kind, {})}
     series, weeks = _weekly(con, cutoff)
     products = {r["sku"]: dict(r) for r in con.execute("SELECT * FROM products")}
     terms = {r["kind"]: dict(r) for r in con.execute("SELECT * FROM supply_terms")}
@@ -125,7 +133,7 @@ def plan(con, cutoff: date | None = None, sku: str | None = None) -> list[Plan]:
             acc = by_kind.setdefault(k, [0.0] * WEEKS_HISTORY)
             for i, v in enumerate(vals):
                 acc[i] += v
-    indexes = {k: seasonal_index(v, weeks) for k, v in by_kind.items()}
+    indexes = {k: seasonal_index(v, weeks, prm(k)["smooth_weeks"]) for k, v in by_kind.items()}
     flat = ({w: 1.0 for w in range(1, 54)}, 0.0)
 
     out = []
@@ -136,13 +144,14 @@ def plan(con, cutoff: date | None = None, sku: str | None = None) -> list[Plan]:
         idx, growth = indexes.get(p["kind"], flat)
         woy = lambda d: idx[d.isocalendar()[1]]
 
-        recent = list(range(WEEKS_HISTORY - LEVEL_WEEKS, WEEKS_HISTORY))
+        level_weeks = prm(p["kind"])["level_weeks"]
+        recent = list(range(WEEKS_HISTORY - level_weeks, WEEKS_HISTORY))
         level = sum(vals[i] for i in recent) / max(1e-6, sum(woy(weeks[i]) for i in recent))
         resid = [vals[i] - level * woy(weeks[i]) for i in range(WEEKS_HISTORY - 12, WEEKS_HISTORY)]
         sigma = math.sqrt(sum(r * r for r in resid) / len(resid))
 
         this_week = week_start(cutoff)
-        future = [level * woy(this_week + timedelta(weeks=k)) * (1 + growth) ** (k + LEVEL_WEEKS / 2) for k in range(52)]
+        future = [level * woy(this_week + timedelta(weeks=k)) * (1 + growth) ** (k + level_weeks / 2) for k in range(52)]
         daily = lambda day: future[min(51, (week_start(day) - this_week).days // 7)] / 7
 
         t = terms.get(p["kind"], {"lead_time_days": 28, "min_batch": 1})
@@ -201,6 +210,7 @@ def plan(con, cutoff: date | None = None, sku: str | None = None) -> list[Plan]:
                 "weekly_noise": round(sigma, 2),
                 "kind_growth_per_month_pct": round(100 * ((1 + growth) ** 4.33 - 1), 1),
                 "raw_need": round(need, 1),
+                "settings": prm(p["kind"]),
             },
         ))
     order = {"urgent": 0, "order": 1, "excess": 2, "low_demand": 3, "ok": 4, "no_sales": 5}
@@ -226,21 +236,81 @@ def best_months(con, kind: str | None = None) -> list[dict]:
     return out
 
 
-def backtest(con, cutoff: date, weeks_ahead: int = 4) -> dict:
-    """Forecast as if it were `weeks_ahead` weeks ago and compare with what actually sold."""
+def backtest(con, cutoff: date, weeks_ahead: int = 4, params: dict[str, dict] | None = None) -> dict:
+    """Forecast as if it were `weeks_ahead` weeks ago and compare with what actually sold.
+    WAPE = sum of |forecast - actual| / sum of actual, over all items (lower is better)."""
     past = cutoff - timedelta(weeks=weeks_ahead)
-    plans = {p.sku: p for p in plan(con, past)}
+    plans = plan(con, past, params=params)
     actual = {r["sku"]: r["b"] for r in con.execute(
         "SELECT sku, SUM(bought) b FROM sales_daily WHERE date >= ? AND date < ? GROUP BY sku",
         (week_start(past).isoformat(), week_start(cutoff).isoformat()))}
-    rows, abs_err, total = [], 0.0, 0.0
-    for s, p in plans.items():
-        pred = sum(p.weekly_next[:weeks_ahead])
-        act = actual.get(s, 0)
-        abs_err += abs(pred - act)
-        total += act
+    rows, by_kind = [], {}
+    for p in plans:
+        pred, act = sum(p.weekly_next[:weeks_ahead]), actual.get(p.sku, 0)
+        k = by_kind.setdefault(p.kind, [0.0, 0.0])
+        k[0] += abs(pred - act)
+        k[1] += act
         if act >= 5 or pred >= 5:
-            rows.append({"sku": s, "name": p.name, "forecast": round(pred), "actual": act, "error_pct": round(100 * (pred - act) / max(act, 1))})
+            rows.append({"sku": p.sku, "name": p.name, "forecast": round(pred), "actual": act, "error_pct": round(100 * (pred - act) / max(act, 1))})
     rows.sort(key=lambda r: -abs(r["forecast"] - r["actual"]))
+    err, tot = sum(v[0] for v in by_kind.values()), sum(v[1] for v in by_kind.values())
     return {"from": week_start(past).isoformat(), "to": week_start(cutoff).isoformat(),
-            "wape_pct": round(100 * abs_err / max(total, 1), 1), "worst": rows[:10]}
+            "wape_pct": round(100 * err / max(tot, 1), 1), "worst": rows[:10],
+            "by_kind": {k: {"abs_error": v[0], "actual": v[1]} for k, v in by_kind.items()}}
+
+
+GRID = {"level_weeks": [3, 4, 6, 8, 12], "smooth_weeks": [1, 2, 3, 4]}
+
+
+def tune(con, today: date, cutoffs: int = 6, step_weeks: int = 4, min_gain_pct: float = 1.0) -> list[dict]:
+    """Pick the forecast settings per product kind that were most accurate on the brand's own history.
+
+    Replays the forecast at past dates (every `step_weeks` weeks, starting one step back) for every
+    combination in GRID and keeps, per kind, the one with the lowest total error. A kind keeps the
+    default settings unless the best one is at least `min_gain_pct` points better, so noise does not
+    move the settings. The most recent period is held out and reported separately: it shows how the
+    chosen settings do on weeks they were not chosen on."""
+    kinds = [r["kind"] for r in con.execute("SELECT DISTINCT kind FROM products")]
+    combos = [{"level_weeks": l, "smooth_weeks": m} for l in GRID["level_weeks"] for m in GRID["smooth_weeks"]]
+
+    def errors(params_for_all: dict, dates: list[date]) -> dict[str, list[float]]:
+        acc: dict[str, list[float]] = {}
+        for d in dates:
+            for k, v in backtest(con, d, params=params_for_all)["by_kind"].items():
+                a = acc.setdefault(k, [0.0, 0.0])
+                a[0] += v["abs_error"]
+                a[1] += v["actual"]
+        return acc
+
+    train = [today - timedelta(weeks=step_weeks * i) for i in range(1, cutoffs + 1)]
+    score = {tuple(c.values()): errors({k: c for k in kinds}, train) for c in combos}
+    wape = lambda acc, k: 100 * acc[k][0] / max(acc[k][1], 1)
+    default_key = tuple(DEFAULT_PARAMS.values())
+
+    chosen: dict[str, dict] = {}
+    for k in kinds:
+        if k not in score[default_key] or score[default_key][k][1] < 20:   # too few sales to tune on
+            continue
+        best = min(score, key=lambda key: wape(score[key], k))
+        key = best if wape(score[default_key], k) - wape(score[best], k) >= min_gain_pct else default_key
+        chosen[k] = dict(zip(DEFAULT_PARAMS, key))
+
+    holdout_default = errors({}, [today])
+    holdout_tuned = errors(chosen, [today])
+    # safeguard: settings that look better on the past but worse on the latest month are not adopted
+    for k in list(chosen):
+        if k in holdout_tuned and wape(holdout_tuned, k) > wape(holdout_default, k):
+            chosen[k] = dict(DEFAULT_PARAMS)
+    holdout_tuned = errors(chosen, [today])
+    con.execute("DELETE FROM forecast_params")
+    result = []
+    for k, prm in chosen.items():
+        tuned, base = wape(holdout_tuned, k), wape(holdout_default, k)
+        con.execute("INSERT INTO forecast_params VALUES (?,?,?,?,?,?)", (k, prm["level_weeks"], prm["smooth_weeks"], round(tuned, 1), round(base, 1), today.isoformat()))
+        result.append({"kind": k, **prm, "adopted": prm != DEFAULT_PARAMS, "train_error_pct": round(wape(score[tuple(prm.values())], k), 1),
+                       "holdout_error_pct": round(tuned, 1), "holdout_default_error_pct": round(base, 1)})
+    con.commit()
+    total = lambda acc: round(100 * sum(v[0] for v in acc.values()) / max(sum(v[1] for v in acc.values()), 1), 1)
+    result.append({"kind": "ВСЕ", "holdout_error_pct": total(holdout_tuned), "holdout_default_error_pct": total(holdout_default),
+                   "combinations_tested": len(combos), "past_dates": len(train)})
+    return result

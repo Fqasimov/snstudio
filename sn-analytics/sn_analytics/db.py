@@ -50,6 +50,14 @@ CREATE TABLE IF NOT EXISTS sync_log (
     ok INTEGER NOT NULL,
     message TEXT
 );
+CREATE TABLE IF NOT EXISTS forecast_params (  -- chosen by forecast.tune() on the brand's own history
+    kind TEXT PRIMARY KEY,
+    level_weeks INTEGER NOT NULL,
+    smooth_weeks INTEGER NOT NULL,
+    error_pct REAL NOT NULL,
+    default_error_pct REAL NOT NULL,
+    tuned_at TEXT NOT NULL
+);
 CREATE INDEX IF NOT EXISTS sales_sku ON sales_daily (sku, date);
 """
 
