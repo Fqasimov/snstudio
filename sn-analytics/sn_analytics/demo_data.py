@@ -84,7 +84,7 @@ def fill(con, today: date = date(2026, 11, 28), days: int = 730, seed: int = 7) 
         growth = 0.7 + 0.3 * (days - back) / days            # the brand grows ~40% over two years
         weekday = [1.15, 0.95, 0.92, 0.95, 1.0, 1.08, 1.2][d.weekday()]
         for p in products:
-            base = p["pop"] * 0.9 * growth * weekday * promo_factor(d) * season_factor(p["kind"], d)
+            base = p["pop"] * 4.5 * growth * weekday * promo_factor(d) * season_factor(p["kind"], d)
             for mp, (share, comm, logi, buyout) in MARKETPLACES.items():
                 o = poisson(rng, base * share)
                 if not o:
@@ -98,7 +98,7 @@ def fill(con, today: date = date(2026, 11, 28), days: int = 730, seed: int = 7) 
     now = today.isoformat()
     for p in products:
         for mp, (share, *_rest) in MARKETPLACES.items():
-            qty = max(0, poisson(rng, p["pop"] * 25 * share * (2.5 if p["kind"] == "ПУХОВИК" else 1)) - (30 if rng.random() < 0.12 else 0))
+            qty = max(0, poisson(rng, p["pop"] * 200 * share * (0.4 if p["kind"] == "ПУХОВИК" else 1)) - (120 if rng.random() < 0.15 else 0))
             con.execute("INSERT INTO stock VALUES (?,?,?,?)", (mp, p["sku"], qty, now))
     # one batch of puffers already in production
     con.execute("INSERT INTO incoming VALUES (?,?,?)", ("1030100168-M", 60, (today + timedelta(days=12)).isoformat()))
