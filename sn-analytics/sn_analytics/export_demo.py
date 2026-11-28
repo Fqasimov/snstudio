@@ -22,7 +22,9 @@ def export(con, today, path) -> None:
     for r in con.execute("SELECT * FROM stock"):
         stock[index[r["sku"]]][list(MARKETPLACES).index(r["marketplace"])] = r["qty"]
 
-    series, weeks = forecast._weekly(con, today)
+    from . import model as M
+    hist = M.load_history(con, today)
+    series, weeks = hist.sales, hist.weeks
     plans = []
     for p in forecast.plan(con, today):
         d = p.as_dict()
