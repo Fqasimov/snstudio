@@ -1,0 +1,41 @@
+# SN Studio: ChatGPT connectors. Start: docker compose up -d --build
+services:
+  connector:            # MCP server: WB data tools for ChatGPT (reads the cache)
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      PUBLIC_HOSTS: ${DOMAIN}
+    volumes: [cache:/data]
+
+  refresher:            # pulls WB data into the cache every hour
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    command: ["python", "-m", "app.refresh", "--loop"]
+    volumes: [cache:/data]
+
+  hindsight:            # shared memory (bank: sn-studio). Check image/env/data path against the Hindsight README.
+    image: images.hindsight.ai/hindsight:latest
+    restart: unless-stopped
+    environment:
+      HINDSIGHT_API_LLM_API_KEY: ${OPENAI_API_KEY}
+    volumes:
+      - memory:/home/hindsight/.pg0        # VERIFY in the Hindsight README where it keeps its database
+    ports:
+      - "127.0.0.1:9999:9999"               # web UI, only through an SSH tunnel
+
+  caddy:                # HTTPS + secret paths; the only service open to the internet
+    image: caddy:2
+    restart: unless-stopped
+    env_file: .env
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy:/data
+    depends_on: [connector, hindsight]
+
+volumes:
+  cache:
+  memory:
+  caddy:

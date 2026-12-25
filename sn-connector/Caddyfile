@@ -1,0 +1,15 @@
+# Only these two secret paths are reachable; everything else answers 404.
+# ChatGPT connector URLs:
+#   data:   https://{DOMAIN}/data-{MCP_SECRET}/mcp
+#   memory: https://{DOMAIN}/memory-{MCP_SECRET}/mcp/sn-studio/
+{$DOMAIN} {
+	handle_path /data-{$MCP_SECRET}/* {
+		reverse_proxy connector:8000
+	}
+	handle_path /memory-{$MCP_SECRET}/* {
+		reverse_proxy hindsight:8888
+	}
+	handle {
+		respond 404
+	}
+}
